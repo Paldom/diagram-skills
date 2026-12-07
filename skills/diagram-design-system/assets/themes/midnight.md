@@ -23,7 +23,8 @@ tone instead. Only the tokens that differ from Studio are listed.
   "type": { "title-weight": 600 },
   "shape": { "card-border": "hairline" },
   "elevation": { "style": "flat" },
-  "icon": { "style": "line", "tile": true }
+  "icon": { "style": "line", "tile": true },
+  "motion": { "entrance": "blur", "emphasis": "pulse", "idle": "breathe", "camera": "settle", "stagger-ms": 180, "enter-ms": 600 }
 }
 ```
 

@@ -339,7 +339,7 @@ def icon_svg(
     parts = "".join(f"<{tag} {_attrs(a)}/>" for tag, a in LINE[name])
     sw = stroke / scale
     return (
-        f'<g class="icon" transform="translate({x:.2f},{y:.2f}) scale({scale:.3f})" fill="none" '
+        f'<g class="icon" transform="translate({x:.2f},{y:.2f}) scale({scale:.3f})" fill="{fill}" '
         f'stroke="{color}" stroke-width="{sw:.3f}" stroke-linecap="round" stroke-linejoin="round">{parts}</g>'
     )
 

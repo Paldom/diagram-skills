@@ -31,7 +31,8 @@ are ExtraBold caps. Flat: the cards separate by tone, not by shadow.
   },
   "shape": { "radius": 12, "radius-small": 8, "card-border": "none", "connector": "orthogonal", "corner": 10, "arrow": "open" },
   "elevation": { "style": "flat" },
-  "icon": { "style": "line", "tile": true }
+  "icon": { "style": "line", "tile": true },
+  "motion": { "entrance": "rise", "emphasis": "wash", "idle": "flow", "camera": "settle", "stagger-ms": 120, "easing": [0.16, 1, 0.3, 1] }
 }
 ```
 

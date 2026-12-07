@@ -25,7 +25,8 @@ numbered badges with a legend. Only the tokens that differ from the default
   "type": { "title-size": 38, "label-weight": 700 },
   "shape": { "radius": 8, "connector": "orthogonal", "corner": 12, "arrow": "open" },
   "elevation": { "style": "flat" },
-  "icon": { "style": "line", "tile": false, "stroke": 1.6 }
+  "icon": { "style": "line", "tile": false, "stroke": 1.6 },
+  "motion": { "entrance": "pop", "emphasis": "pulse", "idle": "breathe", "camera": "none", "stagger-ms": 110, "easing": [0.34, 1.56, 0.64, 1] }
 }
 ```
 

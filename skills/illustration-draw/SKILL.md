@@ -59,7 +59,10 @@ inside one fixed budget.
    on two axes), `timeline` (dated milestones), `metrics` (the numbers are the
    point: KPI tiles, ranked bars) — see `references/spec-options.md`. A type
    none of these draws goes to `mermaid-draw` or diagram-design (routing in
-   `diagram-brief`), never into a near archetype. Or an
+   `diagram-brief`), never into a near archetype. The archetypes and their
+   samples show the look; they are not a menu to fit every request into —
+   start from what the content says, and use another kind or delegate when
+   none matches. Or an
    **architecture** spec when the takeaway needs systems, boundaries and an
    ordered flow between them (`arch_svg.py --sample` prints a working one).
    Pick the canvas (`social` 1200×627 for LinkedIn/X/OG, `square` 1080×1080,
@@ -93,6 +96,8 @@ inside one fixed budget.
 
    Architecture specs compile with `arch_svg.py SPEC.json --out X.svg` (needs
    Graphviz `dot`). Add `--design-system PATH` to either compiler to restyle.
+   When dashed connectors mean something other than the solid ones (watches,
+   async), name it with `"dashed_means"`: it joins the step legend.
    How a system works, step by step (question → model → answers → query → spec
    → rendered result), is a **pipeline explainer**: `pipeline_svg.py SPEC.json
    --out X.svg` lays columns of labelled code/JSON panels (with bracket
@@ -101,6 +106,27 @@ inside one fixed budget.
    `pipeline_svg.py --sample` prints one; animate it with `diagram-animate
    --preset pipeline`. Lint it with `--diagram --max-words 400` (it is read
    over time).
+   **More kinds**: `diagram_svg.py` compiles `sequence`, `gantt`, `line`,
+   `venn`, `funnel`, `pyramid`, `spans` (trace waterfall), `heatmap`,
+   `kanban`, `journey`, `state`, `mindmap`, `bridge` (cost bridge) and `delta`
+   (kept / changed / removed / added) as inline figures from the same kind of spec
+   (`--sample NAME` prints one).
+   **Isometric**: `iso_svg.py` projects a declared scene (objects on a grid —
+   36 named shapes such as database, gateway, laptop, warehouse, team, or an
+   object's own `parts` — zones, ground links; 2–12 objects, ≥ 2 grid
+   units apart) an exploded layer `stack` or a 3D column chart (`bars`) in 2:1 dimetric, shaded from the
+   theme; `--sample scene|office|campus|stack|bars` prints one. When the
+   reader should turn the scene, `iso_orbit.py SPEC.json --out scene.html`
+   writes the same spec as a self-contained 3D view (drag, arrow keys,
+   slider; no network). **Infographic**:
+   `infographic_svg.py` compiles `stat`, `statrow`, `rows`, `pictogram`,
+   `proportion`, `bars`, `dumbbell`, `radar`, `steps`, `cards`, `explainer`,
+   `versus` (split panel), `path` (a serpentine journey), or a
+   long-form `poster` of 2–5 such sections; it prints numbers as
+   given and never invents or rescales one — pass only figures the brief
+   supplies and a `source` (or "Illustrative numbers"). Lint both with
+   `--diagram`. Redesigned looks are opt-in with `"variant"` (compare `table`
+   / `steps`, hub `orbit`, flow `note` / `numerals` / `words`) — see `references/spec-options.md`.
    A capacity ERROR ("does not fit", "needs 2-6 items") means shorten labels or
    remove elements the takeaway does not need; never shrink text.
 4. **Lint and render** with the sibling review scripts (install with
@@ -133,8 +159,10 @@ inside one fixed budget.
 
 Card anatomy, every optional spec key (`eyebrow`, `numbered`, `takeaway`,
 item `chips`, the hub `bus` layout, tiered `compare` with S/M/L badges and a
-complexity `scale`, the `matrix` archetype) and the Gemini icon/hero workflow
-(`scripts/gemini_icon.py`, needs `GEMINI_API_KEY` and `--allow-network`) are in
+complexity `scale`, the `matrix` archetype) and the Gemini icon / hero /
+rendered-3D workflow (`scripts/gemini_icon.py`: line-art icons, or `--kind
+render` for a rendered 3D clay image; needs `GEMINI_API_KEY`
+and `--allow-network`) are in
 `references/spec-options.md` — read it when the brief needs one of them.
 
 ## Gotchas

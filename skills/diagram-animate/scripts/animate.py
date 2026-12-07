@@ -10,6 +10,8 @@ What moves, in reading order (timings from the design system's `motion`):
     rise in step order; SVGs without them (Mermaid, Graphviz, foreign) are
     revealed child by child in document order
   * paths marked `data-draw` draw themselves along their route
+  * `data-grow` bars grow from their zero edge (`up`: from the baseline); the children of a
+    `data-burst` group arrive one after another (a pictogram is counted, a row is swept)
   * `data-kind="badge"` pops when its connector finishes drawing
   * text in `data-kind` title/note/code types in
   * the `data-accent` element receives the highlighter last
@@ -270,6 +272,17 @@ def plan_stages(root: ET.Element, steps: list, frame_width: float | None) -> dic
     return {"fw": fw, "reach": reach, "move_ms": move_ms, "first_step": first_step, "keep": keep}
 
 
+ENTRANCES = {  # all end on the element's own place; opacity and transform/clip only
+    "rise": "from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}",
+    "fade": "from{opacity:0}to{opacity:1}",
+    "wipe": "from{opacity:0;clip-path:inset(0 100% 0 0)}to{opacity:1;clip-path:inset(0 0 0 0)}",
+    "pop": "from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}",
+    "drop": "from{opacity:0;transform:translateY(-22px)}to{opacity:1;transform:none}",
+    "slide": "from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}",
+    "blur": "from{opacity:0;filter:blur(7px)}to{opacity:1;filter:blur(0)}",
+}
+
+
 def compact_steps(root: ET.Element) -> None:
     """Close gaps in data-step numbering (a gap is dead time), keeping the order."""
     marked = [el for el in root.iter() if el.get("data-step") not in (None, "0")]
@@ -451,6 +464,23 @@ def build(
                 p.set("class", (p.get("class", "") + " ds-draw").strip())
                 p.set("style", f"animation-delay:{d}ms")
                 end = max(end, d + draw)
+            if p.get(
+                "data-grow"
+            ):  # a bar or segment grows from its zero edge: left, or the baseline
+                grow = "ds-grow-up" if p.get("data-grow") == "up" else "ds-grow"
+                p.set("class", (p.get("class", "") + f" {grow}").strip())
+                p.set("style", f"animation-delay:{d + enter // 3}ms")
+                end = max(end, d + enter // 3 + draw)
+            if p.get("data-burst"):  # a set that is counted: its members arrive one after another
+                kids = list(p)
+                gap = max(12, min(45, 900 // max(len(kids), 1)))
+                for k, ch in enumerate(kids):  # opacity only: members may carry their own transform
+                    ch.set("class", (ch.get("class", "") + " ds-burst").strip())
+                    ch.set(
+                        "style",
+                        (ch.get("style", "") + f";animation-delay:{d + k * gap}ms").lstrip(";"),
+                    )
+                end = max(end, d + len(kids) * gap + 220)
             if p.get("data-kind") == "badge":
                 p.set("class", (p.get("class", "") + " ds-pop").strip())
                 p.set("style", f"animation-delay:{d + int(draw * 0.85)}ms")
@@ -474,12 +504,57 @@ def build(
     tc = tokens["color"]
     if dt.contrast(tc["accent-ink"], tc["tile"]) < 3:
         accent_els = []  # a dark (inverted) highlight: its light text would vanish on the pre-fill colour
+    # how the highlight lands is part of the theme's motion signature: the fill washes in
+    # (a highlighter), the element pulses once (works on dark highlights too), or it just is there
+    emphasis = tokens["motion"].get("emphasis", "wash")
+    if emphasis == "pulse":
+        for el in (e for e in root.iter() if e.get("data-accent")):
+            el.set("class", (el.get("class", "") + " ds-pulse").strip())
+            el.set("style", f"animation-delay:{end}ms")
+            end += 600
+        accent_els = []
+    elif emphasis == "none":
+        accent_els = []
     for el in accent_els:
         to = el.get("fill")
         el.set("class", (el.get("class", "") + " ds-accent").strip())
         el.set("style", f"--ds-to:{to};--ds-from:{tokens['color']['tile']};animation-delay:{end}ms")
         end += 500
+    # what the finished figure does while it is held: nothing, the highlight breathes, or a dot
+    # travels along every connector (the direction of flow keeps reading after the reveal)
+    idle = tokens["motion"].get("idle", "none")
+    if idle == "breathe":
+        parents = {ch: par for par in root.iter() for ch in par}
+        for el in [e for e in root.iter() if e.get("data-accent")]:
+            par = parents[el]
+            at = list(par).index(el)
+            wrap = ET.Element(
+                f"{{{SVG_NS}}}g", {"class": "ds-breathe", "style": f"animation-delay:{end}ms"}
+            )
+            wrap.tail, el.tail = el.tail, None
+            par.remove(el)
+            wrap.append(el)
+            par.insert(at, wrap)
+    elif idle == "flow":
+        parents = {ch: par for par in root.iter() for ch in par}
+        routes = [
+            e for e in root.iter() if local(e.tag) == "path" and e.get("data-draw") and e.get("d")
+        ]
+        for k, el in enumerate(routes[:8]):
+            par = parents[el]
+            dot = ET.Element(
+                f"{{{SVG_NS}}}circle",
+                {
+                    "r": "4.5",
+                    "fill": el.get("stroke", tokens["color"]["ink"]),
+                    "class": "ds-flow",
+                    "style": f"offset-path:path('{el.get('d')}');animation-delay:{end + k * 140}ms",
+                },
+            )
+            par.insert(list(par).index(el) + 1, dot)
     total = end + (max(hold, 3500) if preset in ("build", "pipeline") else hold)
+    if idle != "none":
+        total = max(total, end + 2400)  # long enough to see the idle motion once
 
     W, H = viewbox(root)
     pan = None
@@ -650,17 +725,47 @@ def build(
             frames.append((100.0, "translate(0px,0px) scale(1)"))  # settle on the whole diagram
             pan = {"dur": int(span), "frames": frames}
             total += 900
+    # the camera over the whole reveal: it starts a touch close and settles on the figure, or
+    # drifts in from the side; both end exactly on the still frame. A panning preset has its own.
+    camera = tokens["motion"].get("camera", "none")
+    if pan is None and camera != "none" and root.find(".//*[@class='ds-camera']") is None:
+        cam = ET.Element(f"{{{SVG_NS}}}g", {"class": f"ds-{camera}"})
+        kids = [k for k in list(root) if local(k.tag) not in SKIP]
+        bg = kids[0] if kids and local(kids[0].tag) == "rect" else None
+        for k in kids:
+            if k is not bg:
+                root.remove(k)
+                cam.append(k)
+        root.insert(list(root).index(bg) + 1 if bg is not None else 0, cam)
+    # how elements arrive is the theme's motion signature; an isometric scene always assembles
+    # from above (data-motion on the root wins over the token)
+    entrance = ENTRANCES[root.get("data-motion") or tokens["motion"].get("entrance", "rise")]
     css = f"""
-.ds-in{{opacity:0;animation:ds-in {enter}ms {ease} both}}
+.ds-in{{opacity:0;transform-box:fill-box;transform-origin:center;animation:ds-in {enter}ms {ease} both}}
+.ds-grow{{transform-box:fill-box;transform-origin:left center;animation:ds-grow {draw}ms {ease} both}}
+@keyframes ds-grow{{from{{transform:scaleX(0)}}to{{transform:scaleX(1)}}}}
+.ds-grow-up{{transform-box:fill-box;transform-origin:center bottom;animation:ds-grow-up {draw}ms {ease} both}}
+@keyframes ds-grow-up{{from{{transform:scaleY(0)}}to{{transform:scaleY(1)}}}}
+.ds-burst{{opacity:0;animation:ds-fade 220ms ease-out both}}
 .ds-draw{{stroke-dasharray:1;stroke-dashoffset:1;animation:ds-draw {draw}ms {ease} both}}
 .ds-pop{{transform-box:fill-box;transform-origin:center;opacity:0;animation:ds-pop 320ms {ease} both}}
 .ds-type{{clip-path:inset(0 100% 0 0);animation-name:ds-type;animation-fill-mode:both}}
 .ds-accent{{animation:ds-accent 480ms {ease} both}}
+.ds-pulse{{transform-box:fill-box;transform-origin:center;animation:ds-pulse 560ms {ease} both}}
+@keyframes ds-pulse{{0%{{transform:scale(1)}}45%{{transform:scale(1.06)}}100%{{transform:scale(1)}}}}
+.ds-breathe{{transform-box:fill-box;transform-origin:center;animation:ds-breathe 1200ms ease-in-out infinite alternate}}
+@keyframes ds-breathe{{from{{transform:scale(1)}}to{{transform:scale(1.035)}}}}
+.ds-flow{{opacity:0;offset-rotate:0deg;animation:ds-flow 1800ms linear infinite}}
+@keyframes ds-flow{{0%{{offset-distance:0%;opacity:0}}12%{{opacity:1}}88%{{opacity:1}}100%{{offset-distance:100%;opacity:0}}}}
+.ds-settle{{transform-origin:50% 50%;animation:ds-settle {max(end, 1200)}ms cubic-bezier(0.22, 1, 0.36, 1) both}}
+@keyframes ds-settle{{from{{transform:scale(1.035)}}to{{transform:scale(1)}}}}
+.ds-drift{{animation:ds-drift {max(end, 1200)}ms cubic-bezier(0.22, 1, 0.36, 1) both}}
+@keyframes ds-drift{{from{{transform:translateX(14px)}}to{{transform:translateX(0)}}}}
 .ds-ghost{{animation:ds-focus {enter}ms {ease} both}}
 .ds-past{{animation:ds-dim 400ms {ease} both}}
 @keyframes ds-dim{{from{{opacity:1}}to{{opacity:.28}}}}
 @keyframes ds-focus{{from{{opacity:.25}}to{{opacity:1}}}}
-@keyframes ds-in{{from{{opacity:0;transform:translateY(6px)}}to{{opacity:1;transform:none}}}}
+@keyframes ds-in{{{entrance}}}
 @keyframes ds-draw{{0%,96%{{marker-end:none;marker-start:none}}100%{{stroke-dashoffset:0}}}}
 @keyframes ds-pop{{from{{opacity:0;transform:scale(.96)}}to{{opacity:1;transform:scale(1)}}}}
 @keyframes ds-type{{to{{clip-path:inset(0 0 0 0)}}}}
@@ -680,6 +785,9 @@ def build(
         ".ds-camera{animation-timing-function:step-end!important}"  # cut between stages, no travel
         ".ds-in,.ds-pop,.ds-type{animation-name:ds-fade!important;animation-duration:200ms!important;"
         "animation-timing-function:ease!important;clip-path:none!important}"
+        ".ds-grow,.ds-grow-up{animation-name:ds-fade!important;animation-duration:200ms!important;transform:none!important}"
+        ".ds-burst{animation-delay:0ms!important}"
+        ".ds-pulse,.ds-breathe,.ds-flow,.ds-settle,.ds-drift{animation:none!important}"
         ".ds-draw{animation-name:ds-fade!important;animation-duration:200ms!important;stroke-dashoffset:0!important;stroke-dasharray:none!important}"
         ".ds-line{animation-delay:var(--ds-panel)!important}"  # a code panel fades in whole
         ".ds-ghost{animation-name:ds-fade!important}}\n"
@@ -859,6 +967,20 @@ def self_test() -> int:
     assert "@keyframes ds-draw" in out and 'pathLength="1"' in out and "ds-pop" in out
     assert "ds-type" in out and "ds-accent" in out
     assert meta["duration"] > t["motion"]["hold-ms"] and meta["steps"] == 3
+    # each theme moves in its own way: the entrance keyframes and how the highlight lands differ
+    sig = {}
+    for name in ("studio", "coral", "paper-line", "coral-blocks"):
+        o, _ = build(SAMPLE, dt.load(name), "reveal", None)
+        kf = o.split("@keyframes ds-in{")[1].split("}}")[0]
+        sig[name] = (
+            kf,
+            "ds-pulse" in o.split("</style>")[1],
+            dt.load(name)["motion"]["stagger-ms"],
+        )
+    assert len(set(sig.values())) == len(sig), sig
+    assert (
+        sig["coral"][1] and not sig["studio"][1]
+    )  # coral pulses its highlight, studio washes it in
     out2, meta2 = build(SAMPLE, t, "pipeline", 200)
     assert "ds-camera" in out2 and meta2["width"] == 200
     with tempfile.TemporaryDirectory() as td:
@@ -880,12 +1002,12 @@ def self_test() -> int:
     r = ET.fromstring(out4)  # noqa: S314 - own markup
     delays = [
         int(re.search(r"animation-delay:(\d+)", k.get("style")).group(1))
-        for k in r
+        for k in r.iter()
         if k.get("style")
     ]
-    tags = [local(k.tag) for k in r if k.get("style")]
+    tags = [local(k.tag) for k in r.iter() if k.get("style")]
     assert tags[delays.index(min(delays))] == "rect", (tags, delays)  # the top node comes first
-    line = next(k for k in r if local(k.tag) == "polyline")
+    line = next(k for k in r.iter() if local(k.tag) == "polyline")
     assert "ds-draw" in line.get("class") and "ds-in" not in line.get("class")
     print("OK: self-test passed")
     return 0

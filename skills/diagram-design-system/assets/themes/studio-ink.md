@@ -9,7 +9,8 @@ changes.
 {
   "name": "studio-ink",
   "extends": "studio",
-  "color": { "accent": "#232F3E", "accent-ink": "#FFFFFF", "accent-muted": "#C1C5C9" }
+  "color": { "accent": "#232F3E", "accent-ink": "#FFFFFF", "accent-muted": "#C1C5C9" },
+  "motion": { "entrance": "fade", "emphasis": "pulse", "idle": "none", "camera": "none", "enter-ms": 560, "easing": [0.4, 0, 0.2, 1] }
 }
 ```
 

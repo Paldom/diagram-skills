@@ -28,7 +28,8 @@ highlighter swipe used once. Only the tokens that differ from the default
   "shape": { "radius": 14, "stroke": 1.25, "card-border": "hairline", "connector": "curve", "arrow": "open", "corner": 24 },
   "space": { "margin": 64, "gap": 40, "padding": 20 },
   "elevation": { "style": "flat" },
-  "icon": { "style": "isometric-line", "stroke": 1.3, "tile": false }
+  "icon": { "style": "isometric-line", "stroke": 1.3, "tile": false },
+  "motion": { "entrance": "wipe", "emphasis": "wash", "idle": "flow", "camera": "drift", "stagger-ms": 200, "easing": [0.33, 0, 0.67, 1] }
 }
 ```
 

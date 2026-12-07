@@ -14,8 +14,15 @@ Usage:
     python3 gemini_icon.py "a vector database" --out db.jpg --allow-network
         [--model gemini-3-pro-image] [--design-system PATH] [--size 1K]
     python3 gemini_icon.py "requests flowing through one API gateway" --kind illustration --out hero.jpg --allow-network
+    python3 gemini_icon.py "a database" --kind render --out db.jpg --allow-network [--light studio|rim|top]
+    python3 gemini_icon.py "an API gateway between apps and services" --kind render-scene --out hero.jpg --allow-network
     python3 gemini_icon.py "a vector database" --print-prompt
     python3 gemini_icon.py --self-test
+
+Kinds: icon and illustration are flat line art that matches the diagrams; render (one object)
+and render-scene (a wide scene) are rendered 3D images in one material, soft matte clay, lit
+with --light studio | rim | top, in the theme's palette — hero art or object illustrations to
+place beside a diagram, never a diagram themselves.
 
 Models: gemini-3-pro-image (Nano Banana Pro, best line quality),
 gemini-3.1-flash-image (Nano Banana 2, faster/cheaper). Every image carries
@@ -43,8 +50,36 @@ ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions"
 MODELS = ("gemini-3-pro-image", "gemini-3.1-flash-image", "gemini-3.1-flash-lite-image")
 
 
-def prompt_for(subject: str, t: dict, kind: str = "icon") -> str:
+# One material, so every render belongs to the same family: soft matte clay.
+CLAY = (
+    "soft matte clay with smooth, even surfaces and gently rounded edges, like a clean "
+    "clay-render product shot: no fingerprints or lumps, no gloss, no glass, no metal, no transparency"
+)
+LIGHTS = {
+    "studio": "soft diffused studio lighting from the upper left, a gentle contact shadow under the object",
+    "rim": "a soft key light from the front and a brighter rim light from behind that outlines the form",
+    "top": "a single soft top light with a short shadow directly beneath, calm and even",
+}
+
+
+def prompt_for(subject: str, t: dict, kind: str = "icon", light: str = "studio") -> str:
     c, ic = t["color"], t["icon"]
+    if kind in (
+        "render",
+        "render-scene",
+    ):  # a rendered 3D image: clay, real light, the theme's palette
+        what = (
+            f"A wide rendered 3D scene of {subject}: 4 to 6 simple objects arranged with clear space between them and ONE focal object"
+            if kind == "render-scene"
+            else f"A single rendered 3D object: {subject}, three-quarter view from slightly above, centered with generous padding"
+        )
+        return (
+            f"{what}. Material: {CLAY}. Lighting: {LIGHTS[light]}. "
+            f"Palette: neutral {c['surface']} for the forms, the focal part in {c['accent']}, small details in {c['ink']}, "
+            f"on a plain seamless {c['canvas']} backdrop. Minimalist product-render look with simple geometric shapes, "
+            f"physically plausible shading and soft shadows, shallow perspective. No text, no letters, no logos, no people, "
+            f"no UI screens, no busy background, no extra props."
+        )
     if kind == "illustration":
         return (
             f"A wide minimalist technical illustration of {subject}: isometric 3D line art "
@@ -70,7 +105,14 @@ def prompt_for(subject: str, t: dict, kind: str = "icon") -> str:
     )
 
 
-def generate(subject: str, t: dict, model: str, size: str, kind: str = "icon") -> bytes:
+def generate(
+    subject: str,
+    t: dict,
+    model: str,
+    size: str,
+    kind: str = "icon",
+    light: str = "studio",
+) -> bytes:
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not key:
         raise RuntimeError(
@@ -79,11 +121,11 @@ def generate(subject: str, t: dict, model: str, size: str, kind: str = "icon") -
         )
     body = {
         "model": model,
-        "input": [{"type": "text", "text": prompt_for(subject, t, kind)}],
+        "input": [{"type": "text", "text": prompt_for(subject, t, kind, light)}],
         "response_format": {
             "type": "image",
             "mime_type": "image/jpeg",  # the only format the API returns (2026-09)
-            "aspect_ratio": "16:9" if kind == "illustration" else "1:1",
+            "aspect_ratio": "16:9" if kind in ("illustration", "render-scene") else "1:1",
             "image_size": size,
         },
     }
@@ -132,6 +174,9 @@ def self_test() -> int:
     p = prompt_for("a database", t)
     assert t["color"]["ink"] in p and "no text" in p
     assert "wide" in prompt_for("a gateway", t, "illustration")
+    r = prompt_for("a database", t, "render", "rim")
+    assert "clay" in r and "rim light" in r and t["color"]["accent"] in r and "No text" in r
+    assert "scene" in prompt_for("an API platform", t, "render-scene")
     assert find_image({"outputs": [{"output_image": {"data": "QQ=="}}]}) == "QQ=="
     assert find_image({"x": 1}) is None
     shape = {
@@ -154,7 +199,12 @@ def main() -> int:
     ap.add_argument("--model", default=MODELS[0], choices=MODELS)
     ap.add_argument("--size", default="1K", choices=["1K", "2K", "4K"])
     ap.add_argument("--design-system", default=None)
-    ap.add_argument("--kind", choices=["icon", "illustration"], default="icon")
+    ap.add_argument(
+        "--kind", choices=["icon", "illustration", "render", "render-scene"], default="icon"
+    )
+    ap.add_argument(
+        "--light", choices=sorted(LIGHTS), default="studio", help="render kinds: the lighting"
+    )
     ap.add_argument("--allow-network", action="store_true")
     ap.add_argument("--print-prompt", action="store_true")
     ap.add_argument("--self-test", action="store_true")
@@ -166,13 +216,13 @@ def main() -> int:
     try:
         t = dt.load(a.design_system)
         if a.print_prompt:
-            print(prompt_for(a.subject, t, a.kind))
+            print(prompt_for(a.subject, t, a.kind, a.light))
             return 0
         if not a.allow_network:
             raise RuntimeError("calling the Gemini API needs --allow-network (it sends the prompt)")
         if not a.out:
             raise RuntimeError("--out is required")
-        png = generate(a.subject, t, a.model, a.size, a.kind)
+        png = generate(a.subject, t, a.model, a.size, a.kind, a.light)
     except (RuntimeError, dt.TokenError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

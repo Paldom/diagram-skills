@@ -234,6 +234,14 @@ def translate_of(el: ET.Element, parents: dict) -> tuple[float, float]:
     return tx, ty
 
 
+def point_in_polygon(x: float, y: float, pts: list[tuple[float, float]]) -> bool:
+    inside = False
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1], strict=True):
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            inside = not inside
+    return inside
+
+
 def rect_bbox(el: ET.Element, parents: dict) -> tuple[float, float, float, float] | None:
     tx, ty = translate_of(el, parents)
     tag = local(el.tag)
@@ -500,6 +508,16 @@ def check(
                 rects.append((bb, fill, el))
                 if area(bb) >= 0.9 * vw * vh:
                     canvas_bg = fill
+    polys = []  # (points, fill): a polygon is a background too (isometric faces)
+    for el in root.iter():
+        if local(el.tag) == "polygon" and el not in hidden:
+            fill = parse_color(prop(el, "fill", parents) or "black")
+            nums = [float(v) for v in NUM_RE.findall(el.get("points", ""))]
+            tx, ty = translate_of(el, parents)
+            if fill and len(nums) >= 6:
+                polys.append(
+                    ([(nums[i] + tx, nums[i + 1] + ty) for i in range(0, len(nums) - 1, 2)], fill)
+                )
     bg_style = parse_color(
         style_map(root).get("background") or style_map(root).get("background-color")
     )
@@ -559,6 +577,9 @@ def check(
             ):
                 holder = (sb, fill, el)
         bg = holder[1] if holder else canvas_bg
+        for pts_, fill in polys:  # the last polygon painted over the text's centre wins
+            if point_in_polygon(r["cx"], r["cy"], pts_):
+                bg = fill
         fg = parse_color(prop(t, "fill", parents) or "black")
         op = prop(t, "fill-opacity", parents) or prop(t, "opacity", parents)
         if fg is None:
@@ -756,6 +777,9 @@ def self_test() -> int:
         check(ds, MAX_WORDS, MAX_SHAPES)
         assert any("over 5 px" in e for e in errors), errors
     assert abs(contrast((255, 255, 255), (0, 0, 0)) - 21.0) < 0.01
+    assert point_in_polygon(1, 1, [(0, 0), (4, 0), (0, 4)]) and not point_in_polygon(
+        3, 3, [(0, 0), (4, 0), (0, 4)]
+    )
     assert abs(contrast((0x25, 0x63, 0xEB), (255, 255, 255)) - 5.17) < 0.05
     print("OK: self-test passed")
     return 0

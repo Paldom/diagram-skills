@@ -158,6 +158,8 @@ strokes {t["shape"]["stroke"]}px ({t["shape"]["stroke-strong"]}px for emphasis);
 
 ### Font stack
 
+Font source: system
+
 Use these stacks as written and load no web fonts (the diagram must render offline):
 sans `{ty["sans"]}`; mono `{ty["mono"]}`; serif `{ty["serif"]}`.
 """

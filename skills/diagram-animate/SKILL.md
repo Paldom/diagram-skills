@@ -86,9 +86,18 @@ notes → the accent fills in last → hold.
 
 Entrances ease out (`cubic-bezier(0.23, 1, 0.32, 1)`, the design system's
 `motion.easing`), camera moves ease in and out (`cubic-bezier(0.77, 0, 0.175, 1)`),
-pops start at 0.96 scale, never from nothing, and nothing overshoots. Reduced
+pops start at 0.96 scale, never from nothing. Reduced
 motion is gentler, not frozen: fades and order stay, movement goes — the
 camera cuts between stages; preview it with `--reduced-motion`.
+
+Motion has two layers. The **theme** sets how things arrive (`entrance`), how
+the highlight lands (`emphasis`), what the finished figure does while held
+(`idle`), the camera (`camera`) and the pace. The **kind of figure** sets
+what moves: bars grow from zero (`data-grow`, or `up` from a baseline),
+lines draw along their route (`data-draw`), a counted set arrives member by
+member (`data-burst`: pictogram icons, heatmap cells, kanban cards), an
+isometric scene drops into place. The compilers set these marks; the table
+is in `diagram-design-system`'s `references/token-schema.md`.
 
 ## Gotchas
 

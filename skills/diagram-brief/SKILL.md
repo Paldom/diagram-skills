@@ -53,12 +53,14 @@ skills execute and the reviewer checks fidelity against.
    "Relation → diagram type" table): name the relation the takeaway states,
    pick the native archetype, Mermaid form or delegate for it, and write down
    the runner-up and why it lost — `flow` and `compare` need an explicit order
-   or alternatives. A type the repo does not draw (funnel, Gantt, Sankey,
-   Venn, charts of real data, big org charts, …) goes to diagram-design with
+   or alternatives. A type the repo does not draw (Sankey, treemap,
+   fishbone, charts of real data, big org charts, …) goes to diagram-design with
    the theme exported by `to_diagram_design.py`, never bent into a near
    archetype. Record the type (cycle, before_after, decision, swimlane, tree,
    layers, quadrant, metrics, flow, stack, hub, grid, compare, matrix,
-   timeline, architecture, pipeline, a Mermaid type, or the delegate), the canvas, the
+   timeline, architecture, pipeline, sequence, gantt, line, venn, funnel,
+   pyramid, spans, heatmap, kanban, journey, state, mindmap, bridge, delta,
+   a Mermaid type, or the delegate), the canvas, the
    design system (a `design-system.md` path, or the default), whether it should
    also be animated, and the skill.
 6. **Name external tooling only when it adds something** the repo's skills do

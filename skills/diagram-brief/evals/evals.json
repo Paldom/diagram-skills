@@ -176,6 +176,31 @@
         "names the relation as messages between parties over time and routes to mermaid-draw with a sequenceDiagram (Markdown destination)",
         "does not pick a native card archetype for it"
       ]
+    },
+    {
+      "type": "quality",
+      "prompt": "I want readers to click around our whole microservice architecture, generated from the actual repo, and trace a request through it",
+      "expected_behavior": [
+        "routes to archify (explorable viewer, code analysis, trace) rather than a native static SVG",
+        "states the caveat that archify uses its own fixed palette and cannot take the theme, and names ARCHIFY_UPDATE_CHECK_DISABLED=1 for its update check",
+        "does not install anything itself"
+      ]
+    },
+    {
+      "type": "quality",
+      "prompt": "brief a 3D visual of our data platform that I can rotate in the browser",
+      "expected_behavior": [
+        "routes an orbiting view of a declared scene to illustration-draw (iso_orbit.py, a self-contained HTML the reader turns), naming iso_svg.py as the static alternative and a 3D engine skill (Three.js / Blender) only when materials or a free camera matter",
+        "writes the brief with the entities and does not draw"
+      ]
+    },
+    {
+      "type": "quality",
+      "prompt": "LinkedIn post: of 120 schema proposals only 23 were adopted, I want to show where they drop off stage by stage",
+      "expected_behavior": [
+        "names the relation as a reduction across stages and picks the native funnel (illustration-draw, diagram_svg.py), with a runner-up and why it lost",
+        "does not delegate to diagram-design for a type the repo now draws, and does not draw"
+      ]
     }
   ]
 }

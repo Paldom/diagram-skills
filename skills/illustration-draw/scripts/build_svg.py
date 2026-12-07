@@ -233,9 +233,32 @@ def validate(spec: dict, tok: dict) -> tuple[dict, Style, tuple[int, int]] | Non
                 f"reaches only {dt.contrast(tok['color']['accent-ink'], accent):.1f}:1 (need 4.5)"
             )
             return None
+    var = spec.get("variant")
+    if var is not None and var not in VARIANTS.get(arch, ()):
+        err(
+            f"variant {var!r} is not available for {arch}; choose from {', '.join(VARIANTS.get(arch, ())) or 'none'}"
+        )
+    crit = spec.get("criteria")
+    if crit is not None and not (
+        arch == "compare"
+        and isinstance(crit, list)
+        and all(isinstance(v, str) and 0 < len(v) <= 14 for v in crit)
+        and all(
+            len(col.get("rows", [])) == len(crit)
+            for col in spec.get("columns", [])
+            if isinstance(col, dict)
+        )
+    ):
+        err(
+            "criteria (compare only) must name every row: one label of at most 14 chars per row, same count in every column"
+        )
     tk = spec.get("takeaway")
     if tk is not None and (not isinstance(tk, str) or len(tk) > 80):
         err("takeaway must be a sentence of at most 80 chars")
+    if spec.get("takeaway_style", "sentence") not in ("sentence", "band"):
+        err(
+            'takeaway_style must be "sentence" (default: a ruled sentence) or "band" (a full-width ink bar)'
+        )
     if "scale" in spec:
         err(
             "scale (the complexity mosaic) was removed — drop it; badges and eyebrows carry the tiers"
@@ -495,6 +518,15 @@ def card(
     bottom = y + h - pad
     if it.get("chips"):  # mono identifier chips along the bottom edge
         cs, chh = 16 * u, 28 * u
+        # the pill has to show on the card: the first neutral that differs from the surface
+        chip_bg = next(
+            (
+                v
+                for v in (c["group"], c["tile"], c["subtle"])
+                if dt.contrast(v, c["surface"]) >= 1.06
+            ),
+            mix(c["surface"], c["ink"], 0.08),
+        )
         cx_ = x + pad
         for chip in it["chips"]:
             cw_ = text_w(chip, cs) + 16 * u
@@ -502,7 +534,7 @@ def card(
                 return None
             parts.append(
                 f'<rect x="{cx_:.0f}" y="{bottom - chh:.0f}" width="{cw_:.0f}" height="{chh:.0f}" '
-                f'rx="{min(4 * u, st.sh["radius-small"]):.0f}" fill="{mix(c["accent"], c["accent-ink"], 0.16) if acc else c["group"]}"/>'
+                f'rx="{min(4 * u, st.sh["radius-small"]):.0f}" fill="{mix(c["accent"], c["accent-ink"], 0.16) if acc else chip_bg}"/>'
             )
             parts.append(
                 t(
@@ -517,7 +549,7 @@ def card(
             )
             cx_ += cw_ + 6 * u
         bottom -= chh + 14 * u
-    if used == top and not det:  # a bare label: centre it instead of stranding it at the bottom
+    if used == top:  # nothing above the text: centre the block, so a row of cards shares one line
         bottom = y + (h + block) / 2
     if bottom - block < used + 12 * u:
         return None
@@ -541,8 +573,18 @@ def pill_bg(cx: float, base: float, lines: list[str], size: float, st: Style) ->
     )
 
 
-def cell_text(cell: dict, x: float, y: float, w: float, st: Style, ink: str, mut: str):
-    """Kicker, label and detail of one matrix entry, top-aligned at y; returns (parts, bottom)."""
+def cell_text(
+    cell: dict,
+    x: float,
+    y: float,
+    w: float,
+    st: Style,
+    ink: str,
+    mut: str,
+    sizes: tuple | None = None,
+):
+    """Kicker, label and detail of one matrix entry, top-aligned at y; returns (parts, bottom).
+    `sizes` pins the label and detail size, so a table sets every cell alike."""
     u, c = st.u, st.c
     parts: list[str] = []
     if cell.get("eyebrow"):
@@ -554,14 +596,24 @@ def cell_text(cell: dict, x: float, y: float, w: float, st: Style, ink: str, mut
             t(x, y, ey, 14 * u, mut if ink != c["ink"] else c["lede"], weight=500, track=0.06)
         )
         y += 8 * u
-    lab = fit(cell["label"], [int(v * u) for v in (22, 21, 20, 19, 18)], w, bold=True)
+    lab = fit(
+        cell["label"],
+        [sizes[0]] if sizes else [int(v * u) for v in (22, 21, 20, 19, 18)],
+        w,
+        bold=True,
+    )
     if lab is None:
         return None, 0
     y += lab[0]
     parts.append(t(x, y, lab[1], lab[0], ink, weight=st.bold, lh=1.15))
     y += (len(lab[1]) - 1) * lab[0] * 1.15
     if cell.get("detail"):
-        det = fit(cell["detail"], [int(v * u) for v in (17, 16, 15)], w, max_lines=2)
+        det = fit(
+            cell["detail"],
+            [sizes[1]] if sizes else [int(v * u) for v in (20, 19, 18)],
+            w,
+            max_lines=2,
+        )
         if det is None:
             return None, 0
         y += det[0] * 1.45
@@ -581,7 +633,7 @@ def matrix_table(spec: dict, st: Style, W: int, m: float, y0: float, y1: float) 
     hair = f'stroke="{c["border"]}" stroke-width="1"'
     rule = f'stroke="{c["ink"]}" stroke-width="{1.5 * u:.1f}"'
 
-    def entry(cell, x, y, w):
+    def entry(cell, x, y, w, sizes=None):
         acc = bool(cell.get("accent"))
         return cell_text(
             cell,
@@ -591,6 +643,7 @@ def matrix_table(spec: dict, st: Style, W: int, m: float, y0: float, y1: float) 
             st,
             c["accent-ink"] if acc else c["ink"],
             c["accent-muted"] if acc else c["muted"],
+            sizes,
         )
 
     def fail(i, j=None):
@@ -601,18 +654,35 @@ def matrix_table(spec: dict, st: Style, W: int, m: float, y0: float, y1: float) 
     lw = 190 * u
     k = max(len(r["cells"]) for r in rows)
     cw = (W - 2 * m - lw) / k
+    # one label size and one detail size for the whole table: the smallest any cell needs
+    cells = [cell for r in rows for cell in r["cells"]]
+    labs = [
+        fit(cl["label"], [int(v * u) for v in (22, 21, 20, 19, 18)], cw - 2 * pad, bold=True)
+        for cl in cells
+    ]
+    dets = [
+        fit(cl["detail"], [int(v * u) for v in (20, 19, 18)], cw - 2 * pad, max_lines=2)
+        for cl in cells
+        if cl.get("detail")
+    ]
+    sizes = (
+        min(f[0] for f in labs) if all(labs) else None,
+        min(f[0] for f in dets) if dets and all(dets) else int(18 * u),
+    )
+    sizes = sizes if sizes[0] else None
     # measure every row at y=0 to get one uniform row height
     hmax = 0.0
     for i, r in enumerate(rows):
         for j, cell in enumerate(r["cells"]):
-            parts, bottom = entry(cell, 0, 0, cw - 2 * pad)
+            parts, bottom = entry(cell, 0, 0, cw - 2 * pad, sizes)
             if parts is None:
                 return fail(i, j)
             hmax = max(hmax, bottom)
     rh = hmax + 2 * pad + 4 * u
     total = rh * len(rows)
     top = y0 + (y1 - y0 - total) / 2
-    out.append(step(1, "group", [f'<path d="M{m:.0f},{top:.0f} H{W - m:.0f}" {rule}/>']))
+    frame = [f'<path d="M{m:.0f},{top:.0f} H{W - m:.0f}" {rule}/>']
+    out.append(step(1, "group", frame))
     for i, r in enumerate(rows):
         ry = top + i * rh
         parts = []
@@ -627,7 +697,7 @@ def matrix_table(spec: dict, st: Style, W: int, m: float, y0: float, y1: float) 
                     f'<rect x="{x:.0f}" y="{ry + 1:.0f}" width="{cw:.0f}" height="{rh - 2:.0f}" '
                     f'fill="{c["accent"]}" data-accent="1"/>'
                 )
-            cp, _ = entry(cell, x + pad, ry + pad, cw - 2 * pad)
+            cp, _ = entry(cell, x + pad, ry + pad, cw - 2 * pad, sizes)
             parts += cp
         last = i == len(rows) - 1
         parts.append(f'<path d="M{m:.0f},{ry + rh:.0f} H{W - m:.0f}" {rule if last else hair}/>')
@@ -1230,7 +1300,7 @@ def metrics(spec, st, W, m, y0, y1):
             fill = c["accent"] if acc else c["line"]
             parts = [
                 t(m, y + bh / 2 + lab[0] * 0.35, lab[1], lab[0], c["ink"], weight=st.bold),
-                f'<rect x="{m + lw:.0f}" y="{y:.0f}" width="{blen:.0f}" height="{bh:.0f}" rx="{min(st.sh["radius-small"], bh / 2)}" fill="{fill}"'
+                f'<rect x="{m + lw:.0f}" y="{y:.0f}" width="{blen:.0f}" height="{bh:.0f}" rx="{min(st.sh["radius-small"], bh / 2)}" fill="{fill}" data-grow="1"'
                 + (' data-accent="1"/>' if acc else "/>"),
                 t(
                     m + lw + blen + 10 * u,
@@ -1446,6 +1516,428 @@ def validate_new(arch: str, spec: dict) -> None:
             err("at most one tile or bar may be the accent")
 
 
+# --- v9 redesign variants (opt-in via "variant"): consensus of three model proposals
+
+
+def group_tone(st: Style) -> str:
+    c = st.c
+    return c["group"] if c["group"].upper() != c["canvas"].upper() else c["tile"]
+
+
+def v9_compare_table(spec, st, W, m, y0, y1):
+    """Shared criteria down the left, options across; the chosen option is one lifted column."""
+    u, c = st.u, st.c
+    cols = spec["columns"]
+    n = len(cols)
+    crit = spec.get("criteria")
+    rows = max(len(col["rows"]) for col in cols)
+    lw = 200 * u if crit else 0
+    cw = (W - 2 * m - lw) / n
+    hh, rp, pad = 76 * u, 64 * u, 24 * u
+    total = hh + rows * rp
+    top = y0 + (y1 - y0 - total) / 2
+    hair = f'stroke="{c["border"]}" stroke-width="1"'
+    frame = [
+        f'<path d="M{m:.0f},{top + hh:.0f} H{W - m:.0f}" stroke="{c["ink"]}" stroke-width="{1.5 * u:.1f}"/>'
+    ]
+    for r in range(1, rows + 1):
+        frame.append(f'<path d="M{m:.0f},{top + hh + r * rp:.0f} H{W - m:.0f}" {hair}/>')
+    for r in range(rows if crit else 0):
+        frame.append(
+            t(
+                m,
+                top + hh + r * rp + rp / 2 + 5 * u,
+                [crit[r].upper()],
+                19 * u,
+                c["muted"],
+                weight=600,
+                track=0.05,
+            )
+        )
+    out = [step(1, "group", frame)]
+    for i, col in enumerate(cols):
+        x = m + lw + i * cw
+        acc = bool(col.get("accent"))
+        ink = c["accent-ink"] if acc else c["ink"]
+        parts = []
+        if acc:
+            parts.append(
+                f'<rect x="{x:.0f}" y="{top - 10 * u:.0f}" width="{cw:.0f}" height="{total + 20 * u:.0f}" '
+                f'rx="{st.sh["radius"]}" fill="{c["accent"]}"{st.lift} data-accent="1"/>'
+            )
+            parts.append(
+                f'<path d="M{x + pad:.0f},{top + hh:.0f} H{x + cw - pad:.0f}" stroke="{c["accent-muted"]}" stroke-width="1" stroke-opacity="0.5"/>'
+            )
+            for r in range(1, rows):
+                parts.append(
+                    f'<path d="M{x + pad:.0f},{top + hh + r * rp:.0f} H{x + cw - pad:.0f}" stroke="{c["accent-muted"]}" stroke-width="1" stroke-opacity="0.35"/>'
+                )
+        hl = fit(
+            col["heading"],
+            [int(v * u) for v in (26, 24, 22)],
+            cw - 2 * pad,
+            bold=True,
+            max_lines=1,
+        )
+        if hl is None:
+            err(f"columns[{i}].heading does not fit — shorten it")
+            return []
+        parts.append(t(x + pad, top + hh / 2 + hl[0] * 0.36, hl[1], hl[0], ink, weight=st.bold))
+        for r, row in enumerate(col["rows"]):
+            rl = fit(row, [int(v * u) for v in (22, 21, 20)], cw - 2 * pad, max_lines=2)
+            if rl is None:
+                err(f"columns[{i}].rows[{r}] does not fit — shorten it")
+                return []
+            ry = top + hh + r * rp + rp / 2
+            parts.append(
+                t(
+                    x + pad,
+                    ry + rl[0] * 0.36 - (len(rl[1]) - 1) * rl[0] * 0.6,
+                    rl[1],
+                    rl[0],
+                    ink,
+                    lh=1.2,
+                )
+            )
+        out.append(step(i + 2, "node", parts))
+    return out
+
+
+def v9_tiers_steps(spec, st, W, m, y0, y1):
+    """Tiers as an ascending staircase: each column starts one riser higher than the last."""
+    u, c = st.u, st.c
+    cols = spec["columns"]
+    n = len(cols)
+    gap, rise = 20 * u, 30 * u
+    cw = (W - 2 * m - (n - 1) * gap) / n
+    hb, pad = 60 * u, 24 * u
+    rows = max(len(col["rows"]) for col in cols)
+    base_h = hb + 68 * u + rows * 44 * u + 18 * u
+    total = base_h + (n - 1) * rise
+    top = y0 + (y1 - y0 - total) / 2
+    out = []
+    band = c["tile"] if c["tile"].upper() != c["surface"].upper() else c["subtle"]
+    for i, col in enumerate(cols):
+        x = m + i * (cw + gap)
+        y = top + (n - 1 - i) * rise
+        card_h = base_h + i * rise  # tops step up, bottoms share one baseline
+        acc = bool(col.get("accent"))
+        ink, mut = (c["accent-ink"], c["accent-muted"]) if acc else (c["ink"], c["muted"])
+        parts = [box(x, y, cw, card_h, st, acc)]
+        if not acc:
+            parts.append(
+                f'<rect x="{x + 1:.0f}" y="{y + 1:.0f}" width="{cw - 2:.0f}" height="{hb:.0f}" fill="{band}"/>'
+            )
+        parts.append(
+            f'<path d="M{x:.0f},{y + hb:.0f} H{x + cw:.0f}" stroke="{mut if acc else c["border"]}" stroke-width="1"/>'
+        )
+        bx = x + pad
+        if col.get("badge"):
+            parts.append(t(bx, y + hb / 2 + 10 * u, [col["badge"]], 28 * u, ink, weight=800))
+            bx += text_w(col["badge"], 28 * u, True) + 18 * u
+        if col.get("eyebrow"):
+            parts.append(
+                t(bx, y + hb / 2 + 6 * u, [col["eyebrow"]], 20 * u, mut, weight=600, track=0.02)
+            )
+        hl = fit(
+            col["heading"], [int(v * u) for v in (26, 24, 22)], cw - 2 * pad, bold=True, max_lines=1
+        )
+        if hl is None:
+            err(f"columns[{i}].heading does not fit — shorten it")
+            return []
+        parts.append(t(x + pad, y + hb + 46 * u, hl[1], hl[0], ink, weight=st.bold))
+        for r, row in enumerate(col["rows"]):
+            rl = fit(row, [int(v * u) for v in (21, 20, 19)], cw - 2 * pad - 24 * u, max_lines=1)
+            if rl is None:
+                err(f"columns[{i}].rows[{r}] does not fit — shorten it")
+                return []
+            ry = y + hb + 68 * u + r * 44 * u + 24 * u
+            parts.append(
+                f'<path d="M{x + pad:.0f},{ry - 6 * u:.0f} h{10 * u:.0f}" stroke="{mut}" stroke-width="{1.5 * u:.1f}"/>'
+            )
+            parts.append(t(x + pad + 24 * u, ry, rl[1], rl[0], ink))
+        if i:  # a riser joins this step to the previous one
+            parts.insert(
+                0,
+                f'<path d="M{x - gap:.0f},{y + rise + hb / 2:.0f} h{gap / 2:.0f} v{-rise:.0f} h{gap / 2:.0f}" fill="none" stroke="{c["line"]}" stroke-width="{1.5 * u:.1f}" data-draw="1"/>',
+            )
+        out.append(step(i + 1, "node", parts))
+    return out
+
+
+def v9_hub_orbit(spec, st, W, m, y0, y1):
+    """Stations on an orbit around a round hub; the hub is the one filled centre, spokes stop short."""
+    u, c = st.u, st.c
+    items = spec["items"]
+    n = len(items)
+    r = 78 * u
+    nw, nh = 220 * u, 64 * u
+    cx = W / 2
+    # every station sits one spoke away from the hub along its own ray: the centre distance is
+    # the hub radius plus the spoke plus the station box's reach in that direction, so all
+    # spokes look the same length whatever the angle (boxes are wider than tall)
+    spoke = 96 * u
+    angles = [-math.pi / 2 + 2 * math.pi * i / n for i in range(n)]
+
+    def reach(a: float) -> float:
+        ca, sa = abs(math.cos(a)), abs(math.sin(a))
+        return min(nw / 2 / ca if ca > 1e-6 else 1e9, nh / 2 / sa if sa > 1e-6 else 1e9)
+
+    dist = [r + spoke + reach(a) for a in angles]
+    for i, a in enumerate(angles):  # two stations that mirror each other keep a gap between them
+        if 1e-6 < abs(math.cos(a)) < 0.95 and abs(math.sin(a)) > 0.5:
+            dist[i] = max(dist[i], (nw / 2 + 24 * u) / abs(math.cos(a)))
+    up = max(-d * math.sin(a) for d, a in zip(dist, angles, strict=True)) + nh / 2
+    down = max(d * math.sin(a) for d, a in zip(dist, angles, strict=True)) + nh / 2
+    cy = (y0 + y1) / 2 + (up - down) / 2  # the constellation, not the hub, is centred
+    solid = False  # fill is reserved for the highlighted station; the hub is a bold outline
+    hub = [
+        f'<circle cx="{cx:.0f}" cy="{cy:.0f}" r="{r:.0f}" fill="{c["ink"] if solid else c["surface"]}" stroke="{c["ink"]}" stroke-width="{2.5 * u:.1f}"/>',
+    ]
+    cl = fit(
+        spec["center"], [int(v * u) for v in (28, 26, 24, 22)], r * 1.6, bold=True, max_lines=2
+    )
+    if cl is None:
+        err("center does not fit the hub — shorten it")
+        return []
+    hub.append(
+        t(
+            cx,
+            cy + cl[0] * 0.36 - (len(cl[1]) - 1) * cl[0] * 0.58,
+            cl[1],
+            cl[0],
+            c["canvas"] if solid else c["ink"],
+            "middle",
+            st.bold,
+            lh=1.16,
+        )
+    )
+    out = [step(1, "group", hub)]
+    for i, it in enumerate(items):
+        a = angles[i]
+        px, py = cx + dist[i] * math.cos(a), cy + dist[i] * math.sin(a)
+        d = math.hypot(px - cx, py - cy)
+        sx, sy = cx + (px - cx) / d * (r + 8 * u), cy + (py - cy) / d * (r + 8 * u)
+        ex, ey = rim(px, py, nw, nh, cx, cy, 8 * u)
+        parts = node(
+            px - nw / 2,
+            py - nh / 2,
+            nw,
+            nh,
+            it["label"],
+            it.get("detail"),
+            st,
+            "accent" if it.get("accent") else "surface",
+        )
+        if parts is None:
+            return []
+        parts.insert(
+            0,
+            f'<path d="M{sx:.0f},{sy:.0f} L{ex:.0f},{ey:.0f}" stroke="{c["line"]}" stroke-width="{st.sh["stroke"]}" stroke-linecap="round" data-draw="1"/>',
+        )
+        out.append(step(i + 2, "node", parts))
+    return out
+
+
+def chip_row(x: float, y: float, chips: list[str], st: Style, max_w: float) -> list[str]:
+    """Mono identifier chips in a row, their top edge at y; chips that would pass max_w are dropped."""
+    u, c = st.u, st.c
+    cs, chh = 16 * u, 28 * u
+    bg = next(
+        (v for v in (c["group"], c["tile"], c["subtle"]) if dt.contrast(v, c["canvas"]) >= 1.06),
+        mix(c["canvas"], c["ink"], 0.08),
+    )
+    out, cx_ = [], x
+    for chip in chips:
+        cw_ = text_w(chip, cs) + 16 * u
+        if cx_ + cw_ > x + max_w:
+            break
+        out.append(
+            f'<rect x="{cx_:.0f}" y="{y:.0f}" width="{cw_:.0f}" height="{chh:.0f}" rx="{min(4 * u, st.sh["radius-small"]):.0f}" fill="{bg}"/>'
+        )
+        out.append(
+            t(cx_ + 8 * u, y + chh / 2 + cs * 0.36, [chip], cs, c["ink"], weight=500, track=0.05)
+        )
+        cx_ += cw_ + 6 * u
+    return out
+
+
+def v9_flow_numerals(spec, st, W, m, y0, y1):
+    """No cards: each step is an open column led by a large numeral on one rail; the accent is a
+    bar under the highlighted numeral."""
+    u, c = st.u, st.c
+    items = spec["items"]
+    n = len(items)
+    gap = (56 if n <= 4 else 36) * u
+    cw = (W - 2 * m - (n - 1) * gap) / n
+    ns = (88 if n <= 3 else 72 if n == 4 else 56) * u
+    labs = [
+        fit(it["label"], [int(v * u) for v in (28, 26, 24, 22, 20)], cw, bold=True) for it in items
+    ]
+    dets = [
+        fit(it["detail"], [int(v * u) for v in (18, 17, 16)], cw, max_lines=3)
+        if it.get("detail")
+        else None
+        for it in items
+    ]
+    if not all(labs) or any(
+        it.get("detail") and d is None for it, d in zip(items, dets, strict=True)
+    ):
+        err("a flow step does not fit its column — shorten it or use fewer steps")
+        return []
+    ls = min(f[0] for f in labs)
+    ds = min((d[0] for d in dets if d), default=0)
+    heights = []
+    for it, lab, det in zip(items, labs, dets, strict=True):
+        h = ns * 0.74 + 30 * u + len(lab[1]) * ls * 1.15
+        h += 8 * u + len(det[1]) * ds * 1.4 if det else 0
+        h += 44 * u if it.get("chips") else 0
+        heights.append(h)
+    top = y0 + (y1 - y0 - max(heights)) / 2
+    base = top + ns * 0.74
+    out = []
+    for i, (it, lab, det) in enumerate(zip(items, labs, dets, strict=True)):
+        x = m + i * (cw + gap)
+        acc = bool(it.get("accent"))
+        num = f"{i + 1:02d}"
+        nw = text_w(num, ns, True)
+        parts = []
+        if acc:
+            parts.append(
+                f'<rect x="{x:.0f}" y="{base + 12 * u:.0f}" width="{nw:.0f}" height="{8 * u:.0f}" fill="{c["accent"]}" data-accent="1"/>'
+            )
+        parts.append(
+            t(x, base, [num], ns, c["ink"] if acc else c["muted"], weight=700, track=-0.02)
+        )
+        ty = base + 30 * u + ls
+        parts.append(t(x, ty, lab[1], ls, c["ink"], weight=st.bold, lh=1.15))
+        ty += (len(lab[1]) - 1) * ls * 1.15
+        if det:
+            ty += 8 * u + ds * 1.1
+            parts.append(t(x, ty, det[1], ds, c["muted"], lh=1.4))
+            ty += (len(det[1]) - 1) * ds * 1.4
+        if it.get("chips"):
+            parts += chip_row(x, ty + 16 * u, it["chips"], st, cw)
+        if i:  # the rail from the previous numeral to this one
+            px = m + (i - 1) * (cw + gap) + text_w(f"{i:02d}", ns, True)
+            out.append(
+                step(
+                    i + 1,
+                    "edge",
+                    [arrow(px + 22 * u, base - ns * 0.3, x - 22 * u, base - ns * 0.3, st)],
+                )
+            )
+        out.append(step(i + 1, "node", parts))
+    return out
+
+
+def v9_flow_words(spec, st, W, m, y0, y1):
+    """The steps as words on one baseline, joined by arrows; the highlighted word carries the
+    accent, and each caption sits under its word."""
+    u, c = st.u, st.c
+    items = spec["items"]
+    n = len(items)
+    room = W - 2 * m
+
+    def word_w(s_: str, z: float) -> float:
+        """A closer width than text_w (which is generous on purpose): the highlighter and the
+        arrows sit against the word, so the estimate follows the letters."""
+        wide, narrow = "mwMW@", "iljtfrI1'.,:;!| "
+        em = sum(
+            0.9 if ch in wide else 0.32 if ch in narrow else 0.7 if ch.isupper() else 0.58
+            for ch in s_
+        )
+        return em * z * 1.03
+
+    size = next(
+        (
+            z * u
+            for z in (60, 54, 48, 42, 36, 30, 26)
+            if sum(word_w(it["label"], z * u) for it in items) + (n - 1) * 72 * u <= room
+        ),
+        None,
+    )
+    if size is None:
+        err("the flow labels do not fit one line — shorten them or use fewer steps")
+        return []
+    widths = [word_w(it["label"], size) for it in items]
+    agap = min((room - sum(widths)) / (n - 1), 200 * u)
+    dets, slots = [], []
+    for i, it in enumerate(items):
+        slot = max(widths[i] + agap - 28 * u, 150 * u) if i < n - 1 else max(widths[i], 150 * u)
+        slots.append(slot)
+        det = (
+            fit(it["detail"], [int(v * u) for v in (18, 17, 16)], slot, max_lines=3)
+            if it.get("detail")
+            else None
+        )
+        if it.get("detail") and det is None:
+            err(f"items[{i}].detail does not fit under its word — shorten it")
+            return []
+        dets.append(det)
+    ds = min((d[0] for d in dets if d), default=0)
+    below = max(
+        (8 * u + len(d[1]) * ds * 1.4 if d else 0) + (44 * u if it.get("chips") else 0)
+        for it, d in zip(items, dets, strict=True)
+    )
+    total = size * 1.05 + 14 * u + below
+    top = y0 + (y1 - y0 - total) / 2
+    base = top + size * 0.82
+    out, x = [], m
+    for i, it in enumerate(items):
+        acc = bool(it.get("accent"))
+        parts = []
+        if acc:  # the highlighter behind the word
+            parts.append(
+                f'<rect x="{x - 12 * u:.0f}" y="{base - size * 0.84:.0f}" width="{widths[i] + 24 * u:.0f}" height="{size * 1.12:.0f}" '
+                f'rx="{min(st.sh["radius"], 10 * u):.0f}" fill="{c["accent"]}" data-accent="1"/>'
+            )
+        parts.append(
+            t(
+                x,
+                base,
+                [it["label"]],
+                size,
+                c["accent-ink"] if acc else c["ink"],
+                weight=st.bold,
+                track=-0.01,
+            )
+        )
+        ty = base + 14 * u + size * 0.2
+        if dets[i]:
+            ty += 8 * u + ds
+            parts.append(t(x, ty, dets[i][1], ds, c["muted"], lh=1.4))
+            ty += (len(dets[i][1]) - 1) * ds * 1.4
+        if it.get("chips"):
+            parts += chip_row(x, ty + 16 * u, it["chips"], st, slots[i])
+        if i:
+            px = x - agap
+            out.append(
+                step(
+                    i + 1,
+                    "edge",
+                    [arrow(px + 20 * u, base - size * 0.3, x - 22 * u, base - size * 0.3, st)],
+                )
+            )
+        out.append(step(i + 1, "node", parts))
+        x += widths[i] + agap
+    return out
+
+
+V9 = {
+    ("compare", "table"): v9_compare_table,
+    ("compare", "steps"): v9_tiers_steps,
+    ("hub", "orbit"): v9_hub_orbit,
+    ("flow", "numerals"): v9_flow_numerals,
+    ("flow", "words"): v9_flow_words,
+}
+VARIANTS = {
+    "compare": ("cards", "table", "steps", "quiet"),
+    "hub": ("classic", "orbit"),
+    "flow": ("classic", "claim", "note", "numerals", "words"),
+}
+
+
 def compare_square(spec: dict, st: Style, W: int, m: float, y0: float, y1: float) -> list[str]:
     """The square-canvas compare: each column becomes a full-width row card — its heading
     (badge, eyebrow) in a band on the left, its rows as a list on the right."""
@@ -1620,13 +2112,28 @@ def timeline(items: list[dict], st: Style, W: int, m: float, y0: float, y1: floa
     ]
     x0, x1 = m + max(44 * u, half[0]), W - m - max(44 * u, half[1])
     pitch = (x1 - x0) / (n - 1)
-    ly = y0 + (y1 - y0) * (0.46 if alt else 0.42)  # sit closer to the title
     hi = next((i for i, it in enumerate(items) if it.get("accent")), None)
     r = (9 if n <= 4 else 7) * u
     sw = st.sh["stroke-strong"]
     slot = (2 * pitch if alt else pitch) - 20 * u
     dsz = 16 * u
     segs, nodes = [], []
+    # how much room the labels need above and below the line decides where the line sits
+    rmax = r * 1.55 if hi is not None else r
+    up = down = r
+    for i, it in enumerate(items):
+        lab = fit(it["label"], lsz, slot, bold=True, max_lines=2)
+        if lab is None:
+            continue  # reported with its index in the loop below
+        rr_ = rmax  # every label clears the largest dot, so the row shares one baseline
+        gap_ = rr_ + (40 * u if alt else 18 * u)
+        tall = gap_ + (len(lab[1]) - 1) * lab[0] * 1.2 + lab[0]
+        if not alt or i % 2 == 0:
+            up = max(up, tall + (dsz * 1.6 if alt and it.get("detail") else 0))
+            down = max(down, rr_ + 30 * u + dsz * 0.4 if not alt and it.get("detail") else rr_)
+        else:
+            down = max(down, tall + dsz * 1.4 + (lab[0] * 0.3 if it.get("detail") else 0))
+    ly = y0 + up + max(0.0, (y1 - y0) - up - down) * 0.42
 
     def seg(a: float, b: float, dashed: bool, marker: bool = False) -> str:
         dash = f' stroke-dasharray="{6 * u:.0f} {6 * u:.0f}"' if dashed else ' data-draw="1"'
@@ -1660,7 +2167,7 @@ def timeline(items: list[dict], st: Style, W: int, m: float, y0: float, y1: floa
         parts = [dot]
         weight = 700 if acc else st.bold
         ink = c["accent-ink"] if acc else c["ink"]
-        gap = rr + (40 * u if alt else 18 * u)
+        gap = rmax + (40 * u if alt else 18 * u)
         date = it.get("detail")
         if above:
             base = ly - gap - (len(lines) - 1) * size * 1.2
@@ -1674,7 +2181,9 @@ def timeline(items: list[dict], st: Style, W: int, m: float, y0: float, y1: floa
                 parts.append(
                     f'<path d="M{px:.0f},{ly - rr - 4 * u:.0f} V{ly - gap + 8 * u:.0f}" stroke="{c["subtle"]}" stroke-width="1"/>'
                 )
-            top = base - size - (dsz * 1.6 if date else 0)
+            top = (
+                base - size - (dsz * 1.6 if date and alt else 0)
+            )  # under the line when not alternating
             if top < y0 - 4 * u:
                 err(
                     "the timeline labels run into the title — use fewer milestones or shorter labels"
@@ -1704,7 +2213,7 @@ def timeline(items: list[dict], st: Style, W: int, m: float, y0: float, y1: floa
                 parts.append(pill_bg(px, base, lines, size, st))
             parts.append(t(px, base, lines, size, ink, "middle", weight, lh=1.2))
             parts.append(
-                t(px, ly + rr + 30 * u, [date.upper()], dsz, c["muted"], "middle", 600, 0.06)
+                t(px, ly + rmax + 30 * u, [date.upper()], dsz, c["muted"], "middle", 600, 0.06)
             )
         nodes.append(step(i + 1, "node", parts))
     return segs + nodes
@@ -1718,10 +2227,19 @@ def build(spec: dict, st: Style, size: tuple[int, int]) -> str | None:
         return svg
     W, H = size
     u = st.u
-    box = content_box(svg, W, H)
+    band = 0.0
+    bare = svg
+    if spec.get(
+        "takeaway"
+    ):  # the band is pinned to the bottom: measured with it, the gap above it never closes
+        mark = len(errors)
+        bare = build_fixed({k: v for k, v in spec.items() if k != "takeaway"}, st, size) or svg
+        del errors[mark:]
+        band = 68 * u if bare is not svg else 0.0
+    box = content_box(bare, W, H)
     if box is None:
         return svg
-    fit_h = int(box[3] - box[1] + 64 * u + 48 * u + 8 * u)
+    fit_h = int(box[3] - box[1] + 64 * u + 48 * u + 8 * u + band)
     if fit_h >= H - 8:
         return svg
     mark = len(errors)
@@ -1761,7 +2279,10 @@ def content_box(svg: str, W: float, H: float) -> tuple[float, float, float, floa
                 ys.extend((y, y + float(e.get("height", 0))))
             elif tag == "text":
                 size = float(e.get("font-size", 14))
-                ys.extend((float(e.get("y", 0)) - size, float(e.get("y", 0)) + size * 0.3))
+                # a wrapped label carries its baselines on the tspans, not on the text element
+                lines = [e] if e.get("y") is not None else [k for k in e if k.get("y") is not None]
+                for ln in lines:
+                    ys.extend((float(ln.get("y")) - size, float(ln.get("y")) + size * 0.3))
             elif tag == "circle":
                 cy, r = float(e.get("cy", 0)), float(e.get("r", 0))
                 ys.extend((cy - r, cy + r))
@@ -1810,24 +2331,45 @@ def _build(spec: dict, st: Style, size: tuple[int, int], unit: float) -> str | N
     foot_parts: list[str] = []
     y0, y1 = m, H - 48 * u
     take_parts: list[str] = []
-    if spec.get("takeaway"):  # a full-width ink bar that states the conclusion
+    note_at = None
+    if spec.get("takeaway"):  # the conclusion, under the diagram
         bar_h, ts_ = 48 * u, 19 * u
         by_ = y1 - bar_h
         y1 = by_ - 20 * u
         dark = dt.luminance(c["canvas"]) < 0.2  # an ink bar would glare on a dark canvas
         bar_fill, bar_ink = (c["tile"], c["ink"]) if dark else (c["ink"], c["canvas"])
-        take_parts = [
-            f'<rect x="{m:.0f}" y="{by_:.0f}" width="{W - 2 * m:.0f}" height="{bar_h:.0f}" '
-            f'rx="{st.sh["radius-small"]}" fill="{bar_fill}"/>',
-            t(
-                m + 20 * u,
-                by_ + bar_h / 2 + ts_ * 0.36,
-                [spec["takeaway"]],
-                ts_,
-                bar_ink,
-                weight=600,
-            ),
-        ]
+        # the conclusion is a ruled sentence (picked by the owner in v9 over the ink bar, which
+        # stays as takeaway_style "band"); "note" hangs it under the highlighted card
+        claim = spec.get("takeaway_style", "sentence") != "band" and spec.get("variant") != "note"
+        note_at = (by_, bar_h) if spec.get("variant") == "note" else None
+        take_parts = (
+            [
+                f'<rect x="{m:.0f}" y="{by_ + 4 * u:.0f}" width="{4 * u:.0f}" height="{bar_h - 8 * u:.0f}" fill="{c["badge"]}"/>',
+                t(
+                    m + 22 * u,
+                    by_ + bar_h / 2 + 26 * u * 0.36,
+                    [spec["takeaway"]],
+                    26 * u,
+                    c["ink"],
+                    weight=st.bold,
+                ),
+            ]
+            if claim
+            else []
+            if note_at
+            else [
+                f'<rect x="{m:.0f}" y="{by_:.0f}" width="{W - 2 * m:.0f}" height="{bar_h:.0f}" '
+                f'rx="{st.sh["radius-small"]}" fill="{bar_fill}"/>',
+                t(
+                    m + 20 * u,
+                    by_ + bar_h / 2 + ts_ * 0.36,
+                    [spec["takeaway"]],
+                    ts_,
+                    bar_ink,
+                    weight=600,
+                ),
+            ]
+        )
     if errors:
         return None
     body: list[str] = []
@@ -1835,7 +2377,18 @@ def _build(spec: dict, st: Style, size: tuple[int, int], unit: float) -> str | N
     items = spec.get("items", [])
     ch = y1 - y0
     numbered = spec.get("numbered", arch == "flow")
-    if arch == "flow":
+    variant = spec.get("variant")
+    if variant is None:  # defaults picked by the owner in v9: the table and the orbit
+        tiered = any(col.get("badge") or col.get("eyebrow") for col in spec.get("columns", []))
+        if arch == "compare" and not tiered:
+            variant = "table"
+        elif arch == "hub" and spec.get("layout", "radial") == "radial":
+            variant = "orbit"
+    if (arch, variant) in V9 and not st.square:
+        body += V9[(arch, variant)](spec, st, W, m, y0, y1)
+        if errors:
+            return None
+    elif arch == "flow":
         n = len(items)
         disc = st.sh["flow-connector"] == "disc"
         gap = (56 if disc else 40 if n <= 4 else 28) * u
@@ -1857,6 +2410,26 @@ def _build(spec: dict, st: Style, size: tuple[int, int], unit: float) -> str | N
             if it.get("detail")
         ]
         dcommon = min(f[0] for f in dfits) if dfits and all(dfits) else None  # and one detail size
+        # an inline figure trims the dead space between the icon row and the title; a fixed
+        # canvas keeps the taller card, which fills it better
+        if rich and common and not st.square and "canvas" not in spec:
+            pad_ = card_pad(bw, u)
+
+            def need(it: dict, lab, det) -> float:
+                top_h = 48 * u if it.get("icon") and st.tok["icon"]["style"] != "none" else 30 * u
+                block = len(lab[1]) * common * 1.15 + (
+                    8 * u + len(det[1]) * (dcommon or det[0]) * 1.4 if det else 0
+                )
+                return 2 * pad_ + top_h + 44 * u + block + (42 * u if it.get("chips") else 0)
+
+            dmap = iter(dfits)
+            want = max(
+                need(it, lab, next(dmap) if it.get("detail") else None)
+                for it, lab in zip(items, fits, strict=True)
+            )
+            if want < bh:
+                bh = max(want, 150 * u)
+                by = y0 + (ch - bh) / 2
         for i, it in enumerate(items):
             bx = m + i * (bw + gap)
             parts = card(bx, by, bw, bh, it, st, i + 1 if numbered else None, common, dcommon)
@@ -1886,6 +2459,33 @@ def _build(spec: dict, st: Style, size: tuple[int, int], unit: float) -> str | N
                     )
                 )
             body.append(step(i + 1, "node", parts))
+        if spec.get("variant") == "note" and spec.get("takeaway"):
+            # the conclusion belongs to the highlighted step: it starts under that card
+            k = next((i for i, it in enumerate(items) if it.get("accent")), 0)
+            ny, nh_ = note_at
+            ts_ = 24 * u
+            tw_ = text_w(spec["takeaway"], ts_, True) + 22 * u
+            nx = min(m + k * (bw + gap), W - m - tw_)
+            if nx < m:
+                err("takeaway does not fit one line under the cards — shorten it")
+                return None
+            body.append(
+                step(
+                    n + 1,
+                    "note",
+                    [
+                        f'<rect x="{nx:.0f}" y="{ny + 6 * u:.0f}" width="{4 * u:.0f}" height="{nh_ - 12 * u:.0f}" fill="{c["badge"]}"/>',
+                        t(
+                            nx + 22 * u,
+                            ny + nh_ / 2 + ts_ * 0.36,
+                            [spec["takeaway"]],
+                            ts_,
+                            c["ink"],
+                            weight=st.bold,
+                        ),
+                    ],
+                )
+            )
     elif arch == "stack":
         n = len(items)
         # one card with rows; the highlighted row is a fill clipped to the card's corners
@@ -1895,16 +2495,21 @@ def _build(spec: dict, st: Style, size: tuple[int, int], unit: float) -> str | N
             bh = min(ch * 0.8 / n, 190 * u)
         total_h = n * bh
         top = y0 + (ch - total_h) / 2
-        bw = W - 2 * m
+        bw, sx0 = W - 2 * m, m
+        if not any(it.get("detail") for it in items) and not square and "canvas" not in spec:
+            # labels only: a full-width card would be a slab around a few words
+            widest = max(text_w(it["label"], 26 * u, True) for it in items)
+            bw = min(bw, max(560 * u, widest + 48 * u + 56 * u + 160 * u))
+            sx0 = (W - bw) / 2
         clip = "ds-stack-clip"
         body.append(
             step(
                 1,
                 "group",
                 [
-                    f'<clipPath id="{clip}"><rect x="{m:.0f}" y="{top:.0f}" width="{bw:.0f}" '
+                    f'<clipPath id="{clip}"><rect x="{sx0:.0f}" y="{top:.0f}" width="{bw:.0f}" '
                     f'height="{total_h:.0f}" rx="{st.sh["radius"]}"/></clipPath>',
-                    box(m, top, bw, total_h, st, False),
+                    box(sx0, top, bw, total_h, st, False),
                 ],
             )
         )
@@ -1916,7 +2521,7 @@ def _build(spec: dict, st: Style, size: tuple[int, int], unit: float) -> str | N
             pad = 28 * u
             parts = (
                 [
-                    f'<rect x="{m:.0f}" y="{by:.0f}" width="{bw:.0f}" height="{bh:.0f}" '
+                    f'<rect x="{sx0:.0f}" y="{by:.0f}" width="{bw:.0f}" height="{bh:.0f}" '
                     f'fill="{c["accent"]}" clip-path="url(#{clip})" data-accent="1"/>'
                 ]
                 if acc
@@ -1924,13 +2529,13 @@ def _build(spec: dict, st: Style, size: tuple[int, int], unit: float) -> str | N
             )
             if i < n - 1 and not acc and not items[i + 1].get("accent"):
                 parts.append(
-                    f'<path d="M{m + pad:.0f},{by + bh:.0f} H{m + bw - pad:.0f}" '
+                    f'<path d="M{sx0 + pad:.0f},{by + bh:.0f} H{sx0 + bw - pad:.0f}" '
                     f'stroke="{c["subtle"]}" stroke-width="1"/>'
                 )
-            ns = 16 * u
+            ns = 18 * u
             parts.append(
                 t(
-                    m + pad,
+                    sx0 + pad,
                     by + bh / 2 + ns * 0.35,
                     [f"{i + 1:02d}"],
                     ns,
@@ -1939,7 +2544,7 @@ def _build(spec: dict, st: Style, size: tuple[int, int], unit: float) -> str | N
                     track=0.08,
                 )
             )
-            lx = m + pad + 48 * u
+            lx = sx0 + pad + 52 * u
             lab = fit(
                 it["label"],
                 [int(v * u) for v in (26, 24, 22, 20)],
@@ -1958,7 +2563,14 @@ def _build(spec: dict, st: Style, size: tuple[int, int], unit: float) -> str | N
                     err(f"items[{i}].detail does not fit a stack bar — shorten it")
                     return None
                 parts.append(
-                    t(m + bw - pad, by + bh / 2 + det[0] * 0.35, det[1], det[0], mut, anchor="end")
+                    t(
+                        sx0 + bw - pad,
+                        by + bh / 2 + det[0] * 0.35,
+                        det[1],
+                        det[0],
+                        mut,
+                        anchor="end",
+                    )
                 )
             body.append(step(i + 1, "node", parts))
     elif arch == "hub" and spec.get("layout") == "bus":
@@ -2131,6 +2743,9 @@ def _build(spec: dict, st: Style, size: tuple[int, int], unit: float) -> str | N
         hb = 64 * u
         max_rows = max(len(col["rows"]) for col in cols)
         tiers = any(col.get("badge") or col.get("eyebrow") for col in cols)
+        # tiers are quiet by default (picked by the owner in v9): no header fill, no rules
+        # between rows, neutral bullets; variant "cards" brings the fuller chrome back
+        quiet = tiers and spec.get("variant") != "cards"
         head_h = hsize * 1.9 if tiers else 0  # tiered columns: the heading sits under the band
         col_h = min(ch, hb + 12 * u + head_h + max_rows * pitch + 24 * u)
         y0 = y0 + (ch - col_h) / 2
@@ -2145,10 +2760,11 @@ def _build(spec: dict, st: Style, size: tuple[int, int], unit: float) -> str | N
             band = c["accent"] if acc else c["tile"]
             if band.upper() == c["surface"].upper() and not acc:
                 band = c["subtle"] if dt.contrast(c["ink"], c["subtle"]) >= 4.5 else c["surface"]
-            parts.append(
-                f'<path d="M{cx0:.0f},{y0 + hb:.0f} V{y0 + r:.0f} Q{cx0:.0f},{y0:.0f} {cx0 + r:.0f},{y0:.0f} '
-                f'H{cx0 + cw - r:.0f} Q{cx0 + cw:.0f},{y0:.0f} {cx0 + cw:.0f},{y0 + r:.0f} V{y0 + hb:.0f} Z" fill="{band}"/>'
-            )
+            if not quiet or acc:  # the quiet look keeps the rule and drops the header fill
+                parts.append(
+                    f'<path d="M{cx0:.0f},{y0 + hb:.0f} V{y0 + r:.0f} Q{cx0:.0f},{y0:.0f} {cx0 + r:.0f},{y0:.0f} '
+                    f'H{cx0 + cw - r:.0f} Q{cx0 + cw:.0f},{y0:.0f} {cx0 + cw:.0f},{y0 + r:.0f} V{y0 + hb:.0f} Z" fill="{band}"/>'
+                )
             parts.append(
                 f'<path d="M{cx0:.0f},{y0 + hb:.0f} H{cx0 + cw:.0f}" stroke="{mut if acc else c["border"]}" stroke-width="1"/>'
             )
@@ -2229,7 +2845,7 @@ def _build(spec: dict, st: Style, size: tuple[int, int], unit: float) -> str | N
                 if st.sh["badge-shape"] == "square":  # square bullets, as on the slides
                     parts.append(
                         f'<rect x="{bx_:.0f}" y="{mid - 4 * u:.0f}" width="{8 * u:.0f}" height="{8 * u:.0f}" '
-                        f'fill="{c["accent-ink"] if acc else c["badge"]}"/>'
+                        f'fill="{c["accent-ink"] if acc else (mix(c["surface"], c["ink"], 0.4) if quiet else c["badge"])}"/>'
                     )
                     bx_ += 20 * u
                 parts.append(
@@ -2242,7 +2858,7 @@ def _build(spec: dict, st: Style, size: tuple[int, int], unit: float) -> str | N
                         lh=1.2,
                     )
                 )
-                if j < len(col["rows"]) - 1:
+                if j < len(col["rows"]) - 1 and not quiet:
                     parts.append(
                         f'<path d="M{cx0 + pad:.0f},{ry + pitch:.0f} H{cx0 + cw - pad:.0f}" stroke="{mut if acc else c["subtle"]}" stroke-width="1" stroke-opacity="0.6"/>'
                     )
@@ -2301,7 +2917,9 @@ SCHEMA = {
     "numbered": "optional bool, step numbers on cards (default true for flow)",
     "columns": f"compare only, 2-3: [{{heading <= {LIMITS['heading']}, rows: 1-5 strings <= {LIMITS['row']}, accent: bool}}]",
     "axes": "grid only, optional: {x: [left, right], y: [bottom, top]}",
-    "takeaway": "optional, <= 80 chars: a full-width ink bar under the diagram stating the conclusion",
+    "variant": 'optional look: compare "table" (default: a table, lifted highlight column; add criteria: [row names]) | "cards" (the earlier column cards) | "steps" (tiers as a staircase); tiers are quiet by default, "cards" restores their header fill and row rules; hub "orbit" (default: round outlined hub) | "classic" (the earlier box hub); flow "claim" (takeaway as a ruled sentence) | "note" (the sentence under the highlighted card) | "numerals" (open columns under large numerals) | "words" (the steps as words on one baseline)',
+    "takeaway": "optional, <= 80 chars: the conclusion as a ruled sentence under the diagram",
+    "takeaway_style": 'optional: "band" draws the takeaway as a full-width ink bar instead of the sentence',
     "chips": "per item, optional: up to 3 mono identifier chips (<= 24 chars) on the card",
     "rows": "matrix only, 2-4: [{header <= 20, cells: 1-4 [{label, detail?, eyebrow? (mono kicker), accent?}]}] — drawn as a ruled table",
     "cycle / layers": "items like flow: cycle 3-6 stages (last returns to first, optional center); layers 2-5, outermost first",
@@ -2553,6 +3171,24 @@ def self_test() -> int:
             ET.fromstring(svg)  # noqa: S314 - our own generated markup, no DOCTYPE/entities possible
             assert "<title>" in svg and 'font-family="' in svg and 'data-step="1"' in svg
             assert tok["color"]["canvas"] in svg
+    # a takeaway is drawn exactly once in every style: the sentence (default), the band, the note
+    for extra in (
+        {},
+        {"takeaway_style": "band"},
+        {"variant": "note"},
+        {"variant": "numerals"},
+        {"variant": "words"},
+    ):
+        errors = []
+        v = validate(
+            dict(SAMPLES["flow"], takeaway="Build once. Promote the same bytes.", **extra), tok
+        )
+        assert v is not None, (extra, errors)
+        svg = build(*v)
+        assert svg and not errors and svg.count(">Build once. Promote the same bytes.<") == 1, (
+            extra,
+            errors,
+        )
     errors = []
     bad = dict(SAMPLES["flow"], items=SAMPLES["flow"]["items"] * 3)
     assert validate(bad, tok) is None and any("needs 2-6 items" in e for e in errors), errors

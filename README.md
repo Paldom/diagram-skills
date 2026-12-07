@@ -15,7 +15,7 @@ Agent skills that turn a title, a few notes, or a hot take into a minimalist tec
 Figures are **inline**: no drawn title, so they sit under your article's own
 heading (the takeaway becomes the SVG `<title>` and your alt text). Each image below was compiled from a
 short JSON spec. The theme shown is the one that suits that diagram best; any of the
-[six themes](#themes) works.
+[eight themes](#themes) works.
 
 ### Architecture
 
@@ -33,7 +33,7 @@ short JSON spec. The theme shown is the one that suits that diagram best; any of
 <table>
   <tr>
     <td width="50%"><img src="assets/examples/flow-coral.png" alt="Flow card, coral: Commit, Build once (navy highlight), Deploy, flat hairline cards with red square step numbers and plain arrows"/><br/><sub><b>flow</b>: steps in order</sub></td>
-    <td width="50%"><img src="assets/examples/compare-coral.png" alt="Compare card, coral: REST, GraphQL (navy highlight) and gRPC columns with three short properties each"/><br/><sub><b>compare</b>: 2-3 options side by side</sub></td>
+    <td width="50%"><img src="assets/examples/compare-coral.png" alt="Compare table, coral: REST, GraphQL as one lifted navy column, and gRPC, three rows each"/><br/><sub><b>compare</b>: 2-3 options side by side</sub></td>
   </tr>
   <tr>
     <td colspan="2"><img src="assets/examples/tiers-coral.png" alt="Tiers card, coral: three sizes of GraphQL adoption with S, M and L square badges, mono kickers and square coral bullets"/><br/><sub><b>tiers</b>: compare with badges and kickers</sub></td>
@@ -70,6 +70,78 @@ hand-off, a branch, a hierarchy, a position, a number, a boundary.
     <td width="50%"><img src="assets/examples/type-layers-coral.png" alt="Layers, coral: nested boundaries Edge, Gateway (highlighted band), Subgraphs, and Data at the core"/><br/><sub><b>layers</b>: runs inside, wraps</sub></td>
   </tr>
 </table>
+
+`diagram_svg.py` adds fourteen more kinds from the same kind of spec:
+`sequence`, `gantt`, `line`, `venn`, `funnel`, `pyramid`, `spans`, `heatmap`,
+`kanban`, `journey`, `state`, `mindmap`, `bridge` and `delta`.
+
+<table>
+  <tr>
+    <td width="50%"><img src="assets/examples/dg-sequence-studio.png" alt="Sequence diagram, studio: App, Gateway, Registry and Subgraphs on lifelines, six messages with dashed replies, the registry lookup highlighted"/><br/><sub><b>sequence</b>: messages between parties over time</sub></td>
+    <td width="50%"><img src="assets/examples/dg-gantt-coral.png" alt="Gantt chart, coral: five bars across four quarters, Persisted queries highlighted, a milestone at the end of Q3"/><br/><sub><b>gantt</b>: durations on a shared scale</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="assets/examples/dg-venn-wave.png" alt="Venn diagram, wave: Client needs, Domain model and Team ownership overlap; the schema sits in the highlighted intersection"/><br/><sub><b>venn</b>: what the sets share</sub></td>
+    <td width="50%"><img src="assets/examples/dg-funnel-studio.png" alt="Funnel, studio: Proposed 120, Composed 84, Shipped 51 (highlighted), Adopted 23, bar widths linear to the values"/><br/><sub><b>funnel</b>: counts that shrink stage by stage</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="assets/examples/dg-spans-coral.png" alt="Trace waterfall, coral: a 180 ms request broken into spans, the Products subgraph at 126 ms highlighted"/><br/><sub><b>spans</b>: where the time went</sub></td>
+    <td width="50%"><img src="assets/examples/dg-journey-wave-light.png" alt="Journey, wave-light: five stages with a mood curve from 1 to 5 that dips at First change (highlighted)"/><br/><sub><b>journey</b>: an experience across stages</sub></td>
+  </tr>
+</table>
+
+### Isometric
+
+<table>
+  <tr>
+    <td width="60%"><img src="assets/examples/iso-scene-coral.png" alt="Isometric scene, coral: a client app, a highlighted gateway block, three subgraph blocks on one platform and a Postgres cylinder, joined by ground arrows"/><br/><sub><b>scene</b>: objects on a grid, drawn in code (<code>iso_svg.py</code>)</sub></td>
+    <td width="40%"><img src="assets/examples/iso-stack-ink-studio.png" alt="Exploded isometric stack, studio: four dark slabs with their names printed on them, Gateway highlighted in yellow, details on leader lines"/><br/><sub><b>stack</b>, <code>style: ink</code>, names on the slabs</sub></td>
+  </tr>
+</table>
+<p align="center">
+  <img src="assets/examples/iso-scene-line-wave.png" alt="Wireframe isometric scene on a dotted ground, wave theme: outlined blocks with one green gateway block, dashed arrows" width="80%"/>
+  <br/><sub><code>style: line</code> with <code>grid</code>: a wireframe where the highlight is the one filled object.</sub>
+</p>
+<p align="center">
+  <img src="assets/examples/iso-scene-coral.gif" alt="The isometric scene assembling back to front: the platform, then each block dropping into place, then the arrows" width="70%"/>
+  <br/><sub>Scenes assemble back to front.</sub>
+</p>
+<table>
+  <tr>
+    <td width="50%"><img src="assets/examples/iso-campus-studio.png" alt="Isometric scene, studio: customers, a storefront, a highlighted gateway, a database, a warehouse, a truck and a tank, joined by arrows on a dotted ground"/><br/><sub>A scene from library shapes: team, shop, gateway, database, warehouse, truck.</sub></td>
+    <td width="50%"><img src="assets/examples/iso-library-coral.png" alt="Twelve isometric shapes, coral: document, phone, files, model, router, building, pipeline, robot, factory, vault, team, laptop"/><br/><sub>36 named shapes built from three solids; an object can also bring its own <code>parts</code>.</sub></td>
+  </tr>
+</table>
+
+`iso_orbit.py` writes the same scene spec as a self-contained HTML file with a
+real 3D view the reader turns by dragging, with the arrow keys or a slider.
+
+### Infographics
+
+<p align="center">
+  <img src="assets/examples/info-stat-studio.png" alt="Stat block, studio: 180 ms p95 latency as the hero number with its context and three supporting numbers; the source line reads Illustrative numbers" width="100%"/>
+</p>
+<table>
+  <tr>
+    <td width="50%"><img src="assets/examples/info-pictogram-coral.png" alt="Pictogram, coral: 13 of 20 teams, twenty person icons with thirteen strong, 1 icon = 1 team"/><br/><sub><b>pictogram</b>: an exact count, a fixed unit</sub></td>
+    <td width="50%"><img src="assets/examples/info-proportion-coral.png" alt="Proportion bar, coral: Products 45% highlighted, Orders 28%, Search 18%, Reviews 9%, each labelled directly"/><br/><sub><b>proportion</b>: parts of a whole, labelled directly</sub></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="50%"><img src="assets/examples/info-path-studio.png" alt="Serpentine path, studio: six numbered stops on one rail that turns at the end of the row, Ship highlighted"/><br/><sub><b>path</b>: a journey on one rail</sub></td>
+    <td width="50%"><img src="assets/examples/info-cards-wave.png" alt="Numbered concept cards, wave: six cards with a number, an icon, a name and one line; Persisted queries highlighted in green"/><br/><sub><b>cards</b>: a numbered concept grid</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="assets/examples/info-versus-studio.png" alt="Split panel, studio: REST per screen with three dashed points on the plain half, One GraphQL query with three checked points on the inked half"/><br/><sub><b>versus</b>: before and after, side by side</sub></td>
+    <td width="50%"><img src="assets/examples/info-dumbbell-coral.png" alt="Dumbbell chart, coral: p95 latency per screen, a hollow REST dot and a solid GraphQL dot on one scale from zero, Product page 420 ms to 180 ms highlighted"/><br/><sub><b>dumbbell</b>: two values per row on one zero-based scale</sub></td>
+  </tr>
+</table>
+
+`infographic_svg.py` also draws `statrow`, claim `rows`, ranked `bars`, a
+`dumbbell` and a `radar`, `steps`, `explainer` rows, a `versus` split panel,
+and a long-form `poster`. It prints numbers as given and never invents one.
 
 ### Explainers and animation
 
@@ -119,8 +191,8 @@ drop under 12 px. Animations pad to the same presets (`animate.py --canvas`).
   </tr>
 </table>
 
-Types these skills don't draw (swimlane, org chart, Venn, funnel, treemap, heatmap,
-charts, Gantt, Sankey, …) are routed to
+Types these skills don't draw (Sankey, treemap, fishbone, big swimlanes and org
+charts, charts of real datasets, …) are routed to
 [diagram-design](https://github.com/cathrynlavery/diagram-design), in the same theme:
 `to_diagram_design.py` exports the theme as its profile.
 
@@ -154,6 +226,21 @@ GIF/MP4 animation, `mmdc` for GitHub-faithful Mermaid renders, and
 to draw in a separate model session. npm packages are pinned by lockfile and
 installed only when you pass `--allow-install`; nothing is sent to hosted
 renderers.
+
+### Optional: rendered 3D images
+
+<table>
+  <tr>
+    <td width="25%"><img src="assets/examples/render-db-clay-studio.jpg" alt="Rendered 3D database in matte clay, studio palette: three stacked discs, the middle one yellow, soft studio light and a contact shadow"/><br/><sub>clay, studio light</sub></td>
+    <td width="25%"><img src="assets/examples/render-gateway-clay-midnight.jpg" alt="Rendered 3D gateway arch in dark matte clay with a blue inner arch, on a dark backdrop"/><br/><sub>clay, midnight</sub></td>
+    <td width="50%"><img src="assets/examples/render-scene-clay-studio.jpg" alt="Rendered 3D scene in clay: a yellow gateway arch with tubes running from four spheres on the left to simple solids on the right"/><br/><sub><code>render-scene</code>: a wide hero image in the theme's palette</sub></td>
+  </tr>
+</table>
+
+With a Gemini key (see below), `gemini_icon.py --kind render` generates a 3D
+object or scene in soft matte clay, lit with `studio`, `rim` or `top`
+lighting, in the theme's colours. It is hero art to
+place beside a diagram; labels and numbers stay in the compiled figure.
 
 ### Optional: AI-generated 3D line-art icons
 
@@ -189,7 +276,7 @@ gh skill install Paldom/diagram-skills                # GitHub CLI >= 2.90
 | [illustrate](skills/illustrate/) | You have an idea and want the finished visual: brief → format → drawn in a subagent → reviewed | `/illustrate <idea>` |
 | [diagram-brief](skills/diagram-brief/) | "which diagram format fits…", "should this be mermaid or an illustration?", "brief a visual for…" | `/diagram-brief` |
 | [mermaid-draw](skills/mermaid-draw/) | "add a flowchart to the README", "sequence diagram of the login flow", "DOT graph of the dependencies" | `/mermaid-draw` |
-| [illustration-draw](skills/illustration-draw/) | "social card for my article", "slide visual of the three layers", "LinkedIn image comparing REST and gRPC" | `/illustration-draw` |
+| [illustration-draw](skills/illustration-draw/) | "social card for my article", "infographic of our adoption numbers", "isometric scene of the platform", "LinkedIn image comparing REST and gRPC" | `/illustration-draw` |
 | [diagram-review](skills/diagram-review/) | "is this diagram readable?", "critique docs/arch.svg", "does this look like AI slop?" | `/diagram-review` |
 | [diagram-design-system](skills/diagram-design-system/) | "make our diagrams on-brand", "design system from my moodboard folder", "switch to the coral theme" | `/diagram-design-system` |
 | [diagram-animate](skills/diagram-animate/) | "animate this diagram as a GIF", "camera pan across the pipeline", "MP4 of the flow step by step" | `/diagram-animate` |

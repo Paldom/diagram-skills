@@ -7,6 +7,105 @@ versioning: [SemVer](https://semver.org) on the plugin manifest
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-07
+
+Fourteen more diagram kinds, infographic blocks, isometric scenes with a shape
+library, a 3D view the reader can turn, rendered clay images, and motion for
+every theme and every kind of figure.
+
+### Added
+
+- **illustration-draw:** `diagram_svg.py` compiles fourteen more diagram kinds
+  from a JSON spec, as inline figures: `sequence`, `gantt`, `line`, `venn`,
+  `funnel`, `pyramid`, `spans` (a trace waterfall), `heatmap`, `kanban`,
+  `journey`, `state` (with retry loops and terminal rings), `mindmap`,
+  `bridge` (a cost bridge whose end must equal the sum) and `delta` (kept /
+  changed / removed / added). Scales start at zero, values are printed, and
+  a label that does not fit is an error, never shrunk text.
+- **illustration-draw:** `infographic_svg.py` compiles honest-data blocks:
+  `stat`, `statrow`, `rows`, `pictogram`, `proportion`, `bars`, `dumbbell`,
+  `radar`, `steps`, `cards`, `explainer`, `versus` (a split panel, or
+  `layout: "cards"`) and `path` (a serpentine journey), alone or as a
+  long-form `poster` of 2–5 sections with an optional `takeaway`. Numbers are
+  printed as given, bars and segments are linear from zero, a stated total
+  must equal the sum, a pictogram draws exactly its count, and the `source`
+  line is drawn. Number columns use tabular figures.
+- **illustration-draw:** `iso_svg.py` draws isometric illustrations in 2:1
+  dimetric, shaded from the theme: a `scene` of objects on a grid with zones
+  and ground links, an exploded layer `stack`, or a 3D column chart (`bars`,
+  heights linear from zero, every value printed). Objects are composed from
+  three solids (`prism` with a shaped top, `cyl`, `sphere`) with repeats and
+  face marks, painted back to front automatically. 36 named shapes ship
+  (database, gateway, laptop, warehouse, team, …) and an object can bring its
+  own `parts`. Looks: `style: "line"` (a wireframe with one filled object),
+  `"ink"` (heavy slabs), `grid: true` (a dotted ground that hugs the scene)
+  and `labels: "face"`. Objects closer than 2 grid units, an object over
+  another's label and a link through a label are errors.
+- **illustration-draw:** `iso_orbit.py` renders the same scene or `bars` spec
+  as a real 3D view the reader turns: one self-contained HTML file with no
+  dependencies and no network, driven by drag, arrow keys or a slider, and
+  still under reduced motion.
+- **illustration-draw:** `gemini_icon.py --kind render | render-scene`
+  generates optional rendered 3D images in soft matte clay, lit with
+  `studio`, `rim` or `top` lighting, in the theme's palette, as hero art
+  beside a diagram (needs `GEMINI_API_KEY` and `--allow-network`).
+- **illustration-draw:** flow variants `note` (the takeaway under the
+  highlighted card), `numerals` (open columns under large numerals on a rail)
+  and `words` (the steps as words on one baseline); `compare` variant `steps`
+  (tiers as a staircase); in `arch_svg.py`, `dashed_means` puts the dashed
+  connector into the legend with its meaning (watches, async, …).
+- **diagram-design-system, diagram-animate:** a motion signature per theme
+  through the tokens `motion.entrance` (`rise`, `fade`, `wipe`, `pop`, `drop`,
+  `slide`, `blur`), `motion.emphasis` (`wash`, `pulse`, `none`),
+  `motion.idle` (`breathe`, `flow`, `none`) and `motion.camera` (`settle`,
+  `drift`, `none`); and motion by kind of figure: bars grow from zero
+  (`data-grow`, or `up` from a baseline), lines draw along their route, a
+  counted set arrives member by member (`data-burst`: pictogram icons,
+  heatmap cells, kanban cards), a radar's outline draws before its fill, and
+  isometric scenes assemble back to front.
+- **diagram-brief:** the router sends headline numbers, counts, shares and
+  rankings to the infographic compiler, physical arrangements to the
+  isometric compiler, sequences, roadmaps, funnels, state machines and the
+  other new kinds to `diagram_svg.py` before delegating, an orbiting view to
+  `iso_orbit.py`, and explorable or repo-derived architecture to archify
+  (documented at v3.3.5). diagram-design is documented at 54 types.
+- **README:** gallery sections for the new diagram kinds, isometric scenes
+  and the shape library, infographics and rendered 3D.
+
+### Changed
+
+- **illustration-draw:** `compare` draws a table with one lifted highlight
+  column by default (add `criteria` to name the rows; `variant: "cards"`
+  restores the column cards), and a radial `hub` draws a round hub with every
+  station one equal spoke away (`variant: "classic"` restores the box hub).
+- **illustration-draw:** a `takeaway` is a ruled sentence by default;
+  `takeaway_style: "band"` restores the ink bar. Tiers are quieter by default
+  (no header fill, no rules between rows, neutral bullets); `variant:
+  "cards"` restores the fuller look.
+- **illustration-draw:** flow cards are as tall as their content needs; cards
+  without a number or icon centre their text, so a 2×2 grid shares one line;
+  chips get a pill that shows on its card; a stack with labels only is as
+  wide as its labels need; a matrix sets one label size and one detail size;
+  a timeline sits where its labels need it and its labels share one baseline.
+- **illustration-draw:** architecture labels are larger (`label-size` 15,
+  `small-size` 12, `card-width` 124) on a tighter layout so they stay
+  readable at article width, and the step legend wraps under the diagram.
+- **Guidance:** the archetypes and their samples show the look and are not a
+  menu to fit every request into; choose from what the content says, and use
+  another kind or delegate when none matches.
+- **diagram-design-system:** the exported diagram-design profile carries
+  `Font source: system`. **diagram-review:** `svg_lint.py` reads polygon
+  faces as text backgrounds and skips the delivery-preset warning for inline
+  figures.
+
+### Fixed
+
+- **diagram-animate:** frame capture no longer hangs after the last frame
+  when headless Chrome stops answering, which could stall a GIF or MP4 export
+  for many minutes.
+- **illustration-draw:** an inline figure with a wrapped two-line label was
+  taller than its content, and a figure with a `takeaway` left a gap above it.
+
 ## [0.4.0] - 2026-09-30
 
 Two new themes, `wave` and `wave-light`, and a Themes section that shows the

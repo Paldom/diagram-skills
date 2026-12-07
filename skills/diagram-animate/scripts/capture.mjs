@@ -70,5 +70,9 @@ try {
   console.error(`ERROR: ${err.message}`);
   process.exitCode = 1;
 } finally {
-  await browser.close();
+  // A browser that stopped answering must not hold finished frames hostage: close it, or give
+  // up after five seconds, then exit explicitly (a dangling handle would keep node alive).
+  await Promise.race([browser.close().catch(() => {}), new Promise((r) => setTimeout(r, 5000))]);
+  browser.process()?.kill("SIGKILL");
+  process.exit(process.exitCode ?? 0);
 }

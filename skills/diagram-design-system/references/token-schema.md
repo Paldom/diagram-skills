@@ -67,6 +67,41 @@ accepts (neumorph: two shadows, blur ≤ 5 px).
 `easing` (cubic-bezier array), `stagger-ms` (between steps), `enter-ms`,
 `draw-ms` (connector draw), `type-ms` (per character), `hold-ms` (last
 frame), `fps`, `gif-fps`, `max-seconds` (the stagger compresses to fit).
+`entrance` is how elements arrive (`rise`, `fade`, `wipe`, `pop`, `drop`,
+`slide`, `blur`), `emphasis` how the highlight lands at the end (`wash`: the
+fill washes in like a highlighter; `pulse`: the element swells once, which
+also works on a dark highlight; `none`), and `idle` what the finished figure
+does while it is held (`breathe`: the highlight swells and settles; `flow`: a
+dot travels along every connector; `none`). `camera` is the move over the whole reveal (`settle`: starts a touch close
+and eases back onto the figure; `drift`: slides in from the side; `none`);
+it always ends exactly on the still frame. Reduced motion drops the pulse,
+the idle and the camera. Together with `easing` and `stagger-ms` they are
+the theme's motion signature:
+
+| Theme | entrance | emphasis | idle | camera | pace |
+| --- | --- | --- | --- | --- | --- |
+| studio | rise | wash | breathe | settle | 160 ms stagger, ease-out |
+| studio-ink | fade | pulse | none | none | slower 560 ms entrances, standard ease |
+| paper-line | wipe | wash | flow | drift | 200 ms stagger, even ease (a pen drawing) |
+| coral | slide | pulse | flow | drift | quick 360 ms entrances |
+| coral-blocks | pop | pulse | breathe | none | 110 ms stagger with overshoot |
+| midnight | blur | pulse | breathe | settle | calm 600 ms entrances that come into focus |
+| wave | rise | wash | flow | settle | 120 ms stagger, sharp ease-out |
+| wave-light | pop | pulse | breathe | none | 120 ms stagger with overshoot |
+
+The figure's kind adds its own layer on top of the theme, whatever the theme:
+
+| Kind of figure | What moves |
+| --- | --- |
+| bars, spans, gantt, proportion, dumbbell | bars and segments grow from zero |
+| bridge | columns grow up from the baseline |
+| pictogram | the icons are counted in one by one |
+| heatmap, kanban | a row is swept cell by cell; a column fills card by card |
+| radar | the subject's outline draws itself, then its fill washes in |
+| line, journey, path, sequence, state, mindmap | lines and connectors draw along their route |
+| stat, statrow, steps | the accent bar under the key number grows |
+| isometric scene, stack, 3D bars | objects drop into place back to front; links draw |
+| code panels, pipeline explainer | code types itself; the camera pans stage by stage |
 
 ## Top level
 

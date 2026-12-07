@@ -16,6 +16,7 @@ Spec (JSON):
    "edges":  [{"from", "to", "label"?, "step"?, "dashed"?}],
    "notes":  [{"text", "near", "side"?: "top"|"right"|"bottom"|"left"}],
    "steps":  {"1": "Authenticate", ...},
+   "dashed_means": "watches"   (optional: adds the dashed connector to the legend with this meaning),
    "layout": "columns"   (optional: top-level groups become equal-height peer columns),
    "scope": {"label": "Terraform", "pill": "IaC"}   (optional: one outline around every group)}
 
@@ -145,6 +146,9 @@ def validate(spec: dict) -> bool:
     legend = {str(k) for k in spec.get("steps", {})}
     if steps and not steps <= legend:
         err(f"steps {sorted(steps - legend)} have no legend entry in spec.steps")
+    dm = spec.get("dashed_means")
+    if dm is not None and not (isinstance(dm, str) and 0 < len(dm) <= 48):
+        err("dashed_means names what a dashed connector stands for, in at most 48 chars")
     for i, n in enumerate(spec.get("notes", [])):
         if not isinstance(n, dict) or n.get("near") not in nids | gids:
             err(f"notes[{i}].near must be a node or group id")
@@ -184,7 +188,7 @@ def build_dot(spec: dict, t: dict, sizes: dict) -> str:
     rank = spec.get("direction", "LR")
     out = [
         "digraph G {",
-        f"  graph [rankdir={rank}, splines=ortho, nodesep=0.55, ranksep=0.9, compound=true, newrank=true];",
+        f"  graph [rankdir={rank}, splines=ortho, nodesep=0.45, ranksep=0.62, compound=true, newrank=true];",
         '  node [shape=box, fixedsize=true, label=""];',
     ]
 
@@ -337,7 +341,25 @@ def render(spec: dict, t: dict) -> str:
     m = sp["margin"]
     title_h = 0  # figures are inline: the title is only <title>/<desc>
     steps = spec.get("steps", {})
-    legend_h = 56 if steps else 0
+    # the legend: the numbered steps, then what a dashed connector means; it wraps under the
+    # diagram instead of running off the canvas
+    entries = [(k, steps[k]) for k in sorted(steps, key=lambda v: int(v))]
+    if spec.get("dashed_means") and any(e.get("dashed") for e in spec.get("edges", [])):
+        entries.append(("dashed", spec["dashed_means"]))
+
+    def entry_w(k: str, label: str) -> float:
+        lead = 30 if k == "dashed" else 2 * sh["badge-radius"]
+        return lead + 8 + text_w(label, ty["label-size"]) + 32
+
+    rows: list[list[tuple[str, str]]] = [[]]
+    used = 0.0
+    for k, label in entries:
+        if rows[-1] and used + entry_w(k, label) > max(GW, 420):
+            rows.append([])
+            used = 0.0
+        rows[-1].append((k, label))
+        used += entry_w(k, label)
+    legend_h = 26 + 30 * len(rows) if entries else 0
     notes_pad = 150 if spec.get("notes") else 0
     W = GW + 2 * m + notes_pad
     scope_h = 40 if spec.get("scope") else 0
@@ -558,28 +580,40 @@ def render(spec: dict, t: dict) -> str:
         )
         step += 1
     legend = ""
-    if steps:
-        lx, ly = (
-            ox,
-            H - m - 8,
-        )  # aligned with the diagram, not the canvas
+    if entries:
         items = []
-        for k in sorted(steps, key=lambda s: int(s)):
-            r = sh["badge-radius"]
-            items.append(
-                badge_shape(lx + r, ly - 4, r, c["badge"], sh)
-                + text(
-                    lx + r,
-                    ly - 4 + ty["small-size"] * 0.36,
-                    k,
-                    ty["small-size"] + 1,
-                    c["badge-ink"],
-                    700,
-                    "middle",
-                )
-                + text(lx + 2 * r + 8, ly, steps[k], ty["label-size"], c["ink"], ty["label-weight"])
-            )
-            lx += 2 * r + 8 + text_w(steps[k], ty["label-size"]) + 32
+        for ri, row_ in enumerate(rows):
+            lx = ox  # aligned with the diagram, not the canvas
+            ly = H - m - 8 - (len(rows) - 1 - ri) * 30
+            for k, label in row_:
+                if k == "dashed":  # the connector itself is the key
+                    items.append(
+                        f'<path d="M{lx:.1f},{ly - 5:.1f} h30" fill="none" stroke="{c["line"]}" stroke-width="{sh["stroke"]}" stroke-dasharray="5 4"/>'
+                        + text(lx + 38, ly, label, ty["label-size"], c["ink"], ty["label-weight"])
+                    )
+                else:
+                    r = sh["badge-radius"]
+                    items.append(
+                        badge_shape(lx + r, ly - 4, r, c["badge"], sh)
+                        + text(
+                            lx + r,
+                            ly - 4 + ty["small-size"] * 0.36,
+                            k,
+                            ty["small-size"] + 1,
+                            c["badge-ink"],
+                            700,
+                            "middle",
+                        )
+                        + text(
+                            lx + 2 * r + 8,
+                            ly,
+                            label,
+                            ty["label-size"],
+                            c["ink"],
+                            ty["label-weight"],
+                        )
+                    )
+                lx += entry_w(k, label)
         legend = f'<g data-step="{step}" data-kind="legend">{"".join(items)}</g>'
         step += 1
     foot = ""

@@ -32,7 +32,8 @@ family; everything is Manrope, black ink, generous radii.
     "style": "soft",
     "dark": { "dx": 0, "dy": 4, "blur": 16, "color": "#282878", "opacity": 0.12 }
   },
-  "icon": { "style": "line", "tile": true }
+  "icon": { "style": "line", "tile": true },
+  "motion": { "entrance": "pop", "emphasis": "pulse", "idle": "breathe", "camera": "none", "stagger-ms": 120, "easing": [0.34, 1.56, 0.64, 1] }
 }
 ```
 

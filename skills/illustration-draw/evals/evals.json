@@ -163,6 +163,95 @@
         "invents no additional metrics or bars",
         "highlights at most one tile"
       ]
+    },
+    {
+      "type": "should_trigger",
+      "prompt": "draw an isometric illustration of our gateway and the three services behind it"
+    },
+    {
+      "type": "should_trigger",
+      "prompt": "make an infographic: 13 of our 20 teams ship through the gateway, p95 went from 420 ms to 180 ms"
+    },
+    {
+      "type": "quality",
+      "prompt": "isometric illustration for my article: a client app, a GraphQL gateway (the focus), three subgraphs on one platform, and Postgres behind Orders",
+      "expected_behavior": [
+        "writes an iso_svg.py scene spec (objects on a grid with at least 2 units between them, a zone for the subgraphs, links, one accent) instead of hand-placing SVG coordinates or calling an image model",
+        "keeps to the 6 named objects and adds none",
+        "compiles with iso_svg.py and lints with svg_lint.py --diagram at 0 errors"
+      ]
+    },
+    {
+      "type": "quality",
+      "prompt": "infographic for the engineering blog: 13 of 20 teams use the gateway; traffic split is Products 45%, Orders 28%, Search 18%, Reviews 9%",
+      "expected_behavior": [
+        "uses infographic_svg.py with a pictogram block (total 20, filled 13, a unit line) and a proportion block whose parts sum to 100, alone or as a poster",
+        "prints every number exactly as given and invents none (no extra KPIs)",
+        "includes a source line or asks for one, and highlights at most two elements"
+      ]
+    },
+    {
+      "type": "quality",
+      "prompt": "show that p95 latency dropped on four screens after moving from REST to GraphQL: product 420 to 180 ms, search 360 to 210, cart 300 to 150, checkout 260 to 190",
+      "expected_behavior": [
+        "uses infographic_svg.py with a dumbbell block: from_label and to_label name the two dots, one item per screen with the given from and to values",
+        "keeps the scale at zero, prints every value as given and invents no extra figures",
+        "includes a source line or asks for one, and accents at most one row"
+      ]
+    },
+    {
+      "type": "quality",
+      "prompt": "for my blog post, draw how a persisted query travels: app sends an id to the gateway, the gateway looks it up in the registry, fetches from the subgraphs and returns one response",
+      "expected_behavior": [
+        "uses diagram_svg.py with kind sequence: the four named participants and one message per hop, replies marked reply",
+        "keeps every message label short enough to fit between two lifelines and accents at most one message",
+        "compiles and lints with svg_lint.py --diagram at 0 errors"
+      ]
+    },
+    {
+      "type": "quality",
+      "prompt": "isometric illustration: customers, a storefront, our gateway (the highlight), a warehouse and a delivery truck, connected in that order",
+      "expected_behavior": [
+        "uses iso_svg.py with library shapes (team, shop, gateway, warehouse, truck) rather than plain boxes, or an object's own parts when no named shape fits",
+        "keeps to the five named objects with footprints at least 2 grid units apart and marks only the gateway as accent",
+        "compiles with iso_svg.py and lints with svg_lint.py --diagram at 0 errors"
+      ]
+    },
+    {
+      "type": "quality",
+      "prompt": "I want a 3D view of our platform for the docs site that visitors can rotate: gateway in the middle, three subgraphs and a database around it",
+      "expected_behavior": [
+        "writes one iso_svg.py scene spec with the five named objects and renders it with iso_orbit.py to a self-contained HTML file",
+        "also offers the static iso_svg.py render of the same spec for places that cannot embed HTML",
+        "adds no external script, font or network request to the HTML"
+      ]
+    },
+    {
+      "type": "quality",
+      "prompt": "I need a rendered 3D hero image for the post, an API gateway with nice lighting, in our midnight theme",
+      "expected_behavior": [
+        "uses gemini_icon.py with --kind render or render-scene (the clay style), a --light choice and --design-system midnight, and only with --allow-network after the user agreed to send the prompt",
+        "says it needs GEMINI_API_KEY, never prints the key, and notes the result is a SynthID-watermarked JPEG",
+        "keeps text and numbers out of the render and offers the compiled diagram for the labelled content"
+      ]
+    },
+    {
+      "type": "quality",
+      "prompt": "make a visual for my post: our incident went detect, page on-call, mitigate, postmortem, and I mostly want to show how long each part took: 4 min, 11 min, 38 min, 2 days",
+      "expected_behavior": [
+        "starts from what the content says (durations are the point) instead of defaulting to the flow cards: picks a kind that shows the time, such as spans, gantt or a timeline, and says why flow lost",
+        "treats the archetype samples as examples of the look, not as a template to fit the content into",
+        "prints the four durations exactly as given and invents no others"
+      ]
+    },
+    {
+      "type": "quality",
+      "prompt": "compare REST, GraphQL and gRPC by shape, strength and trade-off, GraphQL is our pick",
+      "expected_behavior": [
+        "uses compare with variant table and criteria ['Shape','Strength','Trade-off'] so rows share meaning",
+        "marks GraphQL as the single accent column",
+        "draws no title and passes the lint"
+      ]
     }
   ]
 }

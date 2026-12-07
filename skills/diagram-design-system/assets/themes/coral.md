@@ -36,7 +36,7 @@ the salmon-block look lives on as `coral-blocks`.
   },
   "elevation": { "style": "flat" },
   "icon": { "style": "line", "stroke": 1.6, "tile": false },
-  "motion": { "stagger-ms": 140, "enter-ms": 360, "type-ms": 0, "hold-ms": 2800, "max-seconds": 40 }
+  "motion": { "entrance": "slide", "emphasis": "pulse", "idle": "flow", "camera": "drift", "stagger-ms": 140, "enter-ms": 360, "type-ms": 0, "hold-ms": 2800, "max-seconds": 40 }
 }
 ```
 

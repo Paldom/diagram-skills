@@ -87,8 +87,8 @@ DEFAULT: dict = {
         "serif": "'Instrument Serif', 'Times New Roman', Georgia, serif",
         "title-size": 40,
         "body-size": 15,
-        "label-size": 13,
-        "small-size": 11,
+        "label-size": 15,
+        "small-size": 12,
         "title-weight": 700,
         "label-weight": 500,
         "section-weight": 800,
@@ -111,7 +111,7 @@ DEFAULT: dict = {
         "badge-shape": "circle",
         "flow-connector": "line",
     },
-    "space": {"margin": 48, "gap": 28, "padding": 16, "card-width": 116, "card-height": 96},
+    "space": {"margin": 48, "gap": 28, "padding": 16, "card-width": 124, "card-height": 96},
     "elevation": {
         "style": "neumorph",
         "light": {"dx": -2, "dy": -2, "blur": 3, "color": "#FFFFFF", "opacity": 0.9},
@@ -120,6 +120,10 @@ DEFAULT: dict = {
     "icon": {"style": "line", "stroke": 1.6, "size": 30, "tile": True},
     "motion": {
         "easing": [0.23, 1, 0.32, 1],
+        "entrance": "rise",
+        "emphasis": "wash",
+        "idle": "breathe",
+        "camera": "settle",
         "stagger-ms": 160,
         "enter-ms": 480,
         "draw-ms": 700,
@@ -143,6 +147,10 @@ ENUMS = {
     ("shape", "badge-shape"): {"circle", "square"},
     ("shape", "flow-connector"): {"line", "disc"},
     ("icon", "style"): {"line", "isometric-line", "none"},
+    ("motion", "entrance"): {"rise", "fade", "wipe", "pop", "drop", "slide", "blur"},
+    ("motion", "emphasis"): {"wash", "pulse", "none"},
+    ("motion", "idle"): {"none", "breathe", "flow"},
+    ("motion", "camera"): {"none", "settle", "drift"},
 }
 
 
